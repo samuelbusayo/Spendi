@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["com.spendi.capture.SpendiSmsModule", "com.spendi.capture.SpendiGmailModule"]
+  }
+}

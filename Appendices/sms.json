@@ -1,0 +1,50 @@
+[
+  {
+    "id": "smsX01",
+    "body": "SYNTHETIC DEMO posted credit NGN 300000.00 acct A ref X01 at 2026-11-01T10:01:00+01:00 memo Employer"
+  },
+  {
+    "id": "smsX02",
+    "body": "SYNTHETIC DEMO posted debit NGN 80000.00 acct A ref X02 at 2026-11-02T10:02:00+01:00 memo Wallet"
+  },
+  {
+    "id": "smsX03",
+    "body": "SYNTHETIC DEMO posted credit NGN 80000.00 acct B ref X03 at 2026-11-02T10:03:00+01:00 memo Main"
+  },
+  {
+    "id": "smsX05",
+    "body": "SYNTHETIC DEMO posted debit NGN 24000.00 acct B ref X05 at 2026-11-04T10:05:00+01:00 memo Market"
+  },
+  {
+    "id": "repeat",
+    "body": "SYNTHETIC DEMO posted debit NGN 24000.00 acct B ref X05 at 2026-11-04T10:05:00+01:00 memo Market"
+  },
+  {
+    "id": "smsX06",
+    "body": "SYNTHETIC DEMO posted credit NGN 50000.00 acct A ref X06 at 2026-11-05T10:06:00+01:00 memo Project"
+  },
+  {
+    "id": "smsX22",
+    "body": "SYNTHETIC DEMO posted credit NGN 50000.00 acct S ref X22 at 2026-11-20T10:22:00+01:00 memo Main"
+  },
+  {
+    "id": "smsX23",
+    "body": "SYNTHETIC DEMO posted debit NGN 8500.00 acct A ref X23 at 2026-11-21T10:23:00+01:00 memo "
+  },
+  {
+    "id": "smsX24",
+    "body": "SYNTHETIC DEMO posted debit NGN 4500.00 acct A ref X24 at 2026-11-22T10:24:00+01:00 memo Taxi"
+  },
+  {
+    "id": "smsX32",
+    "body": "SYNTHETIC DEMO failed debit NGN 9000.00 acct A ref X32 at 2026-11-28T10:32:00+01:00 memo Declined"
+  },
+  {
+    "id": "amb",
+    "body": "SYNTHETIC DEMO NGN 900 acct A activity"
+  },
+  {
+    "id": "reject",
+    "body": "SYNTHETIC DEMO login code [redacted]"
+  }
+]

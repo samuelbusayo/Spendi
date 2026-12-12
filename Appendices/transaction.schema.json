@@ -1,0 +1,272 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "owner": {
+      "type": "string"
+    },
+    "account": {
+      "type": "string"
+    },
+    "bank": {
+      "type": "string"
+    },
+    "mask": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "amount": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "currency": {
+      "type": "string"
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "credit",
+        "debit",
+        "unresolved"
+      ]
+    },
+    "purpose": {
+      "type": "string",
+      "enum": [
+        "earned",
+        "other",
+        "expense",
+        "internal",
+        "external_unknown",
+        "save",
+        "unsave",
+        "invest",
+        "divest",
+        "loan",
+        "principal",
+        "fee",
+        "refund",
+        "reversal",
+        "cash_out",
+        "cash_in",
+        "opening",
+        "unknown"
+      ]
+    },
+    "occurred": {
+      "type": "string"
+    },
+    "precision": {
+      "type": "string",
+      "enum": [
+        "day",
+        "minute",
+        "second"
+      ]
+    },
+    "received": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "imported": {
+      "type": "string"
+    },
+    "original": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "normalized": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "user_note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "merchant": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "category": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "subcategory": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "category_score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "detection_score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "posted",
+        "failed",
+        "void"
+      ]
+    },
+    "ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "balance": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "narration": {
+      "type": "string",
+      "enum": [
+        "missing",
+        "unrecognised",
+        "present",
+        "supplied"
+      ]
+    },
+    "review": {
+      "type": "string",
+      "enum": [
+        "open",
+        "closed",
+        "later"
+      ]
+    },
+    "reconciliation": {
+      "type": "string",
+      "enum": [
+        "single",
+        "matched",
+        "candidate",
+        "conflict"
+      ]
+    },
+    "transfer_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "adjusts": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "parser": {
+      "type": "string"
+    },
+    "correction": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "created": {
+      "type": "string"
+    },
+    "updated": {
+      "type": "string"
+    },
+    "deleted": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "excluded": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "essential": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "id",
+    "owner",
+    "account",
+    "bank",
+    "mask",
+    "amount",
+    "currency",
+    "direction",
+    "purpose",
+    "occurred",
+    "precision",
+    "received",
+    "imported",
+    "original",
+    "normalized",
+    "user_note",
+    "merchant",
+    "category",
+    "subcategory",
+    "category_score",
+    "detection_score",
+    "status",
+    "ref",
+    "balance",
+    "narration",
+    "review",
+    "reconciliation",
+    "transfer_id",
+    "adjusts",
+    "parser",
+    "correction",
+    "created",
+    "updated",
+    "deleted",
+    "excluded",
+    "essential",
+    "sources"
+  ],
+  "additionalProperties": false
+}

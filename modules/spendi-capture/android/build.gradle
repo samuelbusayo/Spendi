@@ -1,0 +1,13 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.spendi.capture'
+version = '1.0.0'
+android {
+  namespace 'com.spendi.capture'
+}
+dependencies {
+  implementation 'com.google.android.gms:play-services-auth:22.0.0'
+}

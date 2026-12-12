@@ -1,0 +1,27 @@
+[
+  {
+    "id": "mailX01",
+    "subject": "Activity",
+    "body": "SYNTHETIC DEMO posted credit NGN 300000.00 acct A ref X01 at 2026-11-01T10:01:00+01:00 memo Employer"
+  },
+  {
+    "id": "mailX05",
+    "subject": "Activity",
+    "body": "SYNTHETIC DEMO posted debit NGN 24000.00 acct B ref X05 at 2026-11-04T10:05:00+01:00 memo Market"
+  },
+  {
+    "id": "mailX06",
+    "subject": "Activity",
+    "body": "SYNTHETIC DEMO posted credit NGN 50000.00 acct A ref X06 at 2026-11-05T10:06:00+01:00 memo Project"
+  },
+  {
+    "id": "mailX20",
+    "subject": "Activity",
+    "body": "SYNTHETIC DEMO posted credit NGN 2000.00 acct A ref X20 at 2026-11-18T10:20:00+01:00 memo Store"
+  },
+  {
+    "id": "mailX22",
+    "subject": "Activity",
+    "body": "SYNTHETIC DEMO posted credit NGN 50000.00 acct S ref X22 at 2026-11-20T10:22:00+01:00 memo Main"
+  }
+]
