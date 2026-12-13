@@ -7,12 +7,17 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.spendi.app",
-      "allowBackup": false
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0C231A"
+      }
     },
     "plugins": [
       "expo-sqlite",
       "expo-notifications",
       "./plugins/withSpendiVariants"
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }

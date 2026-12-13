@@ -21,7 +21,7 @@ const Tab=createBottomTabNavigator();
 interface Props{
  reviewRequest?:{id:string|null}|null; noticeVersion?:number;
  widget?:boolean; identity:string; initial:Profile; persist?:(profile:Profile)=>Promise<void>; exit:()=>void; setup?:()=>void;
- source:ReactNode; security:ReactNode; gmail:string; device?:ReactNode; statement?:ReactNode;
+ source:ReactNode; security:ReactNode; gmail:string; device?:ReactNode; permissions?:(close:()=>void)=>ReactNode; statement?:ReactNode;
  reset?:()=>void; createAccount:(entry:BankEntry)=>Promise<void>; askNotifications?:()=>Promise<boolean>;
 }
 function Settings({props}:{props:Props}){
@@ -30,7 +30,8 @@ function Settings({props}:{props:Props}){
  const item=(icon:string,title:Panel,body:string)=>({icon,title,body,onPress:()=>open(title)});
  return <SettingsList name={[profile.first,profile.last].join(' ').trim()||props.identity} detail={props.identity+' · This phone'} items={[
  item('✎','Edit profile','Name and contact details'),item('↗','Invite friends','Share Spendi'),
- item('⇄','Transaction sources','Gmail · '+gmail),item('＋','Import statement','PDF or CSV'),item('◎','Accounts','Manage tracked accounts'),
+ item('⇄','Transaction sources','Gmail · '+gmail),
+ ...(props.permissions?[item('⚙','Permissions','Gmail, notifications and Android settings')]:[]),item('＋','Import statement','PDF or CSV'),item('◎','Accounts','Manage tracked accounts'),
  item('↻','Recurring charges','Find regular payments'),item('▦','Categories','Custom labels and transfer rules'),item('◷','Financial preferences','Income and planning habits'),
  item('◌','Notifications','Inbox and alerts'),item('◐','Appearance','Display preferences'),item('◇','Security & privacy','Device protection'),item('▤','Home-screen widget','Availability'),
  ...(props.device?[item('⚙','Device settings','Account, permissions and local data')]:[]),item('?','Help & feedback','Using Spendi offline · v0.1.0'),
@@ -107,7 +108,7 @@ export function Dashboard(props:Props){
  <Button variant="secondary" label="Connect inbox" onPress={()=>open('Transaction sources')}/>
  <Button variant="ghost" label="Cancel" onPress={close}/>
  </Sheet>:panel&&<Modal visible animationType="slide" onRequestClose={close}>
- {panel==='Spending trends'?<Trends/>:panel==='Device settings'?<SafeAreaView style={s.screen}><Button label="Back" variant="ghost" onPress={close}/>{props.device}</SafeAreaView>:
+ {panel==='Spending trends'?<Trends/>:panel==='Permissions'?<SafeAreaView style={s.screen}>{props.permissions?.(close)}</SafeAreaView>:panel==='Device settings'?<SafeAreaView style={s.screen}><Button label="Back" variant="ghost" onPress={close}/>{props.device}</SafeAreaView>:
  <Page key={panel} title={panel} back={close}>
  {error}
  {panel==='Accounts'&&<Accounts create={props.createAccount}/>}

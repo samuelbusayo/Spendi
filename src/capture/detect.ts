@@ -38,6 +38,8 @@ const DEBIT_RULES: readonly Rule[] = [
   [/\bdebit\s+alert\b/i, 4, 'debit_alert'],
   [/\bdebited\b/i, 3, 'debited'],
   [/\byou(?:\s+have)?\s+(?:sent|paid|transferred|spent|withdrawn|withdrew|bought|purchased)\b/i, 3, 'you_sent'],
+  // "Your transfer of ₦3,000.00 is successful" (OPay and similar wallets).
+  [/\byour\s+(?:transfer|payment|withdrawal|purchase)\s+(?:of|to)\b/i, 3, 'your_transfer'],
   [/\b(?:withdrawal|withdrawn|cash\s?out)\b/i, 2, 'withdrawal'],
   [/\b(?:purchase[sd]?|pos|spent|web\s+payment|card\s+payment|bill\s+payment|airtime|data\s+bundle|subscription)\b/i, 2, 'purchase'],
   [/\b(?:transfer(?:red)?|sent|paid|payment)\b[^\n]{0,40}?\bto\b(?!\s+(?:your|ur)\b)/i, 2, 'to_party'],
@@ -78,6 +80,9 @@ const REFERENCE = /\b(?:ref(?:erence)?|txn\s*(?:id|ref|no)|trans(?:action)?\s*(?
 const NARRATION_STRICT = /\b(?:desc(?:ription)?|narration|naration|narr|memo|remarks?)\b\s*[:=|\-]?\s*/gi;
 const NARRATION_LOOSE = /\b(?:details?|purpose|note|info|narrative)\b\s*[:=|]\s*/gi;
 const PARTY_LABEL = /\b(?:beneficiary|recipient|merchant|payee|sender|from|to)(?:\s+name)?\s*[:=|]\s*([^\n|]{2,80})/i;
+// "Transfer Details: Name: … Account Number: …" describes the other party, not the user.
+const PARTY_SECTION = /\b(?:transfer|beneficiary|recipient|receiver|sender|payee)\s+details?\b/i;
+const SECTION_NAME = /\b(transfer|beneficiary|recipient|receiver|sender|payee)\s+details?\b\s*[:=|]?[\s\S]{0,40}?\bname\s*[:=|]\s*([^\n|]{2,80})/i;
 const PARTY_PHRASE = /\b(to|from)\s+((?:[A-Z][A-Za-z.'&-]*)(?:\s+[A-Z][A-Za-z.'&-]*){0,5})/;
 
 /** Where a labelled value stops: next label, balance, reference or date. */
@@ -116,6 +121,8 @@ function labelledNarration(text: string): { found: boolean; value: string | null
   for (const pattern of [NARRATION_STRICT, NARRATION_LOOSE]) {
     pattern.lastIndex = 0;
     const match = pattern.exec(text);
+    // A section heading ("Transfer Details:") is not a narration.
+    if (match && pattern === NARRATION_LOOSE && PARTY_SECTION.test(text.slice(Math.max(0, match.index - 14), match.index + match[0].length))) continue;
     if (match) {
       const value = valueAfter(text, match.index + match[0].length, 160);
       return { found: true, value: value || null };
@@ -130,6 +137,11 @@ function counterparty(text: string): string | null {
     const value = valueAfter(labelled[1]!, 0, 80);
     const word = /^(?:from|sender)/i.test(labelled[0]) ? 'From' : 'To';
     if (value && /[A-Za-z]{2}/.test(value)) return `${word} ${value}`;
+  }
+  const section = SECTION_NAME.exec(text);
+  if (section) {
+    const value = valueAfter(section[2]!, 0, 80);
+    if (value && /[A-Za-z]{2}/.test(value)) return `${/^sender/i.test(section[1]!) ? 'From' : 'To'} ${value}`;
   }
   const phrase = PARTY_PHRASE.exec(text);
   if (!phrase) return null;
@@ -155,6 +167,9 @@ function usableNarration(value: string | null, reference: string | null): string
 }
 
 function accountMask(text: string): string | null {
+  // Ignore the other party's account number listed under a details section.
+  const section = PARTY_SECTION.exec(text);
+  if (section) text = text.slice(0, section.index);
   for (const pattern of [ACCOUNT_ENDING, ACCOUNT, MASKED_DIGITS]) {
     const match = pattern.exec(text);
     const digits = match?.[1]?.replace(/\D/g, '') ?? '';
@@ -204,7 +219,7 @@ export function detectAlert(alert: RawAlert, options: DetectorOptions): Detectio
   if (request || NON_PAYMENT.test(clean)) return reject('request_only', [...signals, 'request_wording']);
   if (completion) signals.push('completion_wording');
   const promo = score(clean, PROMO_RULES, signals);
-  if (promo >= 2 || /\b(?:promo(?:tion)?|offer|giveaway|cashback when|stand to win)\b/i.test(clean)) return reject('promotion', signals);
+  const promoWords = /\b(?:promo(?:tion)?|offer|giveaway|cashback when|stand to win)\b/i.test(clean);
 
   const tokens = findMoney(clean, options.defaultCurrency);
   let primary: MoneyToken | null = primaryAmount(tokens);
@@ -227,6 +242,10 @@ export function detectAlert(alert: RawAlert, options: DetectorOptions): Detectio
     || /\b(?:debit|credit) alert\b/i.test(clean) || signals.includes('credit_label') || signals.includes('debit_label'));
   const completed = completion || structured;
   if (structured) signals.push('structured_alert');
+  // Marketing footers (unsubscribe, "click here", "download our app") sit under real receipts. A
+  // completed, structured movement with a clear direction survives them; offer/promo wording never does.
+  const receipt = structured && completion && !pending && !failed && Math.max(credit, debit) >= 3;
+  if (promoWords || (promo >= 2 && !receipt)) return reject('promotion', signals);
 
   if (!primary) return reject('no_amount', signals);
   if (!hasMovement || (!completed && !failed && !pending && !ref)) return reject('not_transaction', signals);
@@ -236,6 +255,15 @@ export function detectAlert(alert: RawAlert, options: DetectorOptions): Detectio
   else if (debit > 0 && creditScore === 0) direction = 'debit';
   else if (creditScore >= debit + 2) direction = 'credit';
   else if (debit >= creditScore + 2) direction = 'debit';
+  else {
+    // A strong phrase ("your transfer of", "you sent", "credited") outweighs stray weak words
+    // from the other side, such as "deposit" or "credit" in a marketing footer.
+    const strong = (rules: readonly Rule[]) => rules.some(([pattern, weight]) => weight >= 3 && pattern.test(clean));
+    const strongCredit = strong(CREDIT_RULES) || (reversal && !explicitDebit);
+    const strongDebit = strong(DEBIT_RULES);
+    if (strongDebit && !strongCredit) direction = 'debit';
+    else if (strongCredit && !strongDebit) direction = 'credit';
+  }
   if (feeOnly && direction === null) direction = 'debit';
 
   const flags: DetectionFlag[] = [];

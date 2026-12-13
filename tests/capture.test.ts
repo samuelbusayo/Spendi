@@ -196,7 +196,10 @@ test('B4 simulated stale page tokens restart the fixed search, throttling retrie
     return response(calls === 2 ? 429 : 200);
   }, async () => {});
   const reader = new GmailReader(client, { ...options, senderQuery });
-  const page = await reader.readPage(JSON.stringify({ v: 1, pageToken: 'stale', boundary: 12, newest: 0 }));
+  // Use a current cursor so the stale token reaches Gmail instead of triggering a legacy rescan.
+  const initial = new GmailReader(new GmailClient(fakeToken, async () => response(200, { nextPageToken: 'stale' })), { ...options, senderQuery });
+  const cursor = (await initial.readPage(null)).nextCursor;
+  const page = await reader.readPage(cursor);
   assert.equal(calls, 3);
   assert.equal(page.done, true);
   await assert.rejects(new GmailClient(fakeToken, async () => response(403)).getMessage('one'), ConsentRequiredError);
@@ -244,8 +247,9 @@ test('registered Gmail banks restrict both sender query and ledger attribution; 
  };
  await registerBanks(f.db,f.profileId,[one]);
  const first=await sync([one]);
- assert.equal(first.added,1);
- assert.equal(first.ignored.account_not_registered,3);
+ // The unmasked alert belongs to the only registered GTBank account.
+ assert.equal(first.added,2);
+ assert.equal(first.ignored.account_not_registered,2);
  assert.equal(await cursor(),'done');
  await registerBanks(f.db,f.profileId,[one]);
  assert.equal(await cursor(),'done');
@@ -254,7 +258,7 @@ test('registered Gmail banks restrict both sender query and ledger attribution; 
  const second=await sync([one,two]);
  assert.equal(second.added,1);
  assert.equal(second.matched,1);
- assert.deepEqual((await f.ledger.listTransactions(f.profileId)).map(x=>x.accountId).sort(),[one.id,two.id].sort());
+ assert.deepEqual((await f.ledger.listTransactions(f.profileId)).map(x=>x.accountId).sort(),[one.id,one.id,two.id].sort());
 });
 
 test('first Gmail grant targets signed-in Google identity and rejects a different mailbox',async()=>{

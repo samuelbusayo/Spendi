@@ -2,7 +2,7 @@
 // Builds a standalone (no Metro) Android APK for one variant.
 //   npm run build:demo   -> builds/Spendi-Demo.apk  (com.spendi.app.demo, seeded sample history + live Gmail)
 //   npm run build:live   -> builds/Spendi.apk       (com.spendi.app, data only from the user)
-// Options: --prebuild (regenerate android/ first), --all-abis (default arm64-v8a only).
+// Options: --prebuild (regenerate android/ first), --abis=a,b or --all-abis (default arm64-v8a only).
 import { execSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,8 +29,14 @@ if (flags.has('--prebuild') || !existsSync(gradle) || !readFileSync(gradle, 'utf
 try {
   writeFileSync(variantFile, original.replace(line, `export const APP_VARIANT: 'live' | 'demo' = '${variant}';`));
   const gradlew = `"${join(root, 'android', process.platform === 'win32' ? 'gradlew.bat' : 'gradlew')}"`;
-  const abis = flags.has('--all-abis') ? '' : ' -PreactNativeArchitectures=arm64-v8a';
-  run(`${gradlew} app:assembleRelease -x lint -x test --build-cache -PspendiVariant=${variant}${abis}`, join(root, 'android'));
+  // --abis=arm64-v8a,armeabi-v7a picks CPU types; --all-abis builds every one; default arm64 only.
+  const chosen = process.argv.slice(3).find(arg => arg.startsWith('--abis='))?.slice(7);
+  if (chosen && !/^[a-z0-9_-]+(,[a-z0-9_-]+)*$/.test(chosen)) throw new Error('Invalid --abis list');
+  const abis = flags.has('--all-abis') ? '' : ` -PreactNativeArchitectures=${chosen ?? 'arm64-v8a'}`;
+  // These sideload builds need Room's reflectively created WorkDatabase_Impl constructor.
+  // Override the Expo template's R8 setting for both variants, including after prebuild.
+  const packaging = '-Pandroid.enableMinifyInReleaseBuilds=false -Pandroid.enableShrinkResourcesInReleaseBuilds=false';
+  run(`${gradlew} app:assembleRelease -x lint -x test --build-cache ${packaging} -PspendiVariant=${variant}${abis}`, join(root, 'android'));
 } finally {
   writeFileSync(variantFile, original); // keep the committed default
 }

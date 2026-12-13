@@ -1,5 +1,14 @@
 # Spendi
 
+## Download
+
+[Download Spendi for Android](https://github.com/samuelbusayo/Spendi/releases/latest/download/Spendi.apk) · scan:
+
+<img src="docs/download-qr.png" width="180" alt="QR code to download Spendi">
+
+Built by GitHub Actions; see [docs/RELEASE.md](docs/RELEASE.md).
+
+
 An Android-first, offline Expo / React Native / TypeScript app. A1 and A2 provide the navigation shell and local ledger. No sample financial records are seeded.
 
 ## Run
@@ -69,6 +78,6 @@ Device acceptance: open offline, add an entry, force-stop and reopen; confirm on
 
 ## Google sign-in and Gmail permission on Android
 
-Configure an Android OAuth client for the package and signing certificate, enable the Gmail API and set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` to the Web OAuth client ID from the same Google Cloud project before starting Expo. No client secret belongs in the app. Rebuild the native module after changing Android dependencies.
+Register Android OAuth clients for both package names (`com.spendi.app` and `com.spendi.app.demo`) with the signing certificate in the same Google Cloud project. Enable the Gmail API and add test accounts while the project is in testing. The Android flows require Google Play services. Neither needs a Web client ID or client secret.
 
-Credential Manager supplies a Google ID token for local sign-in. The Android module verifies the token and nonce before returning identity details. The profile is keyed by Google subject and stays separate from a password account with the same address. Gmail read access is requested separately after bank setup. Verify cancellation, a returning user, multiple Google accounts, denied permission and first sync on a signed Android build. The local web preview uses sample data and no Google services.
+For local sign-in, the Android module requests account selection with OpenID, email and profile scopes. It fetches [Google UserInfo](https://developer.android.com/identity/authorization) using the token from Play services and requires a verified email and subject. Only profile details go to JavaScript. Google profiles are keyed by subject and stay separate from password accounts with the same address. Gmail read access is requested separately after bank setup. Verify cancellation, a returning user, multiple Google accounts, denied permission and first sync on a signed Android build. The local web preview uses sample data and no Google services.

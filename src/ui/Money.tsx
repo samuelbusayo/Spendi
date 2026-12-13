@@ -15,7 +15,7 @@ export function amount(value:number|bigint,currency:string){
   return money(value,currency).replace('NGN ','₦').replace(/\.00$/,'');
 }
 const Review = createContext({count:0,open:()=>{}});
-const EditContext=createContext<(r:Row)=>void>(()=>{});
+const EditContext=createContext<(r:Row)=>Promise<boolean>>(async()=>false);
 export const useReviewEdit=()=>useContext(EditContext);
 export const eligible=(r:Row)=>r.status==='posted' && !!r.direction && (!r.narration || !r.purpose || (r.purpose==='expense' && !r.category));
 export function ReviewProvider({children,request}:{children:ReactNode;request?:{id:string|null}|null}){
@@ -26,7 +26,7 @@ export function ReviewProvider({children,request}:{children:ReactNode;request?:{
   async function applyEdit(updated:Row){
     if(!data.session){setEdits(old=>({...old,[updated.id]:updated}));return true}
     try{
-      await data.session.ledger.updateTransaction(data.session.profileId,updated.id,{narration:updated.narration,purpose:updated.purpose!,category:updated.category});
+      await data.session.ledger.updateTransaction(data.session.profileId,updated.id,{...(updated.direction && {direction:updated.direction}),narration:updated.narration,purpose:updated.purpose!,category:updated.category});
       await data.session.notifications.inbox.resolveTransaction(data.session.profileId,updated.id);
       await data.refresh();
       fail('');return true;
@@ -58,7 +58,7 @@ export function ReviewProvider({children,request}:{children:ReactNode;request?:{
   const next=()=>index+1<queue.length?setIndex(index+1):close();
   const row=queue[index];
   return <LedgerContext.Provider value={{...data,rows}}>
-    <Review.Provider value={{count:pending.length,open:()=>open(pending)}}><EditContext.Provider value={updated=>{void applyEdit(updated)}}>{!!failure&&!row&&<Text style={s.error}>{failure}</Text>}{children}</EditContext.Provider></Review.Provider>
+    <Review.Provider value={{count:pending.length,open:()=>open(pending)}}><EditContext.Provider value={applyEdit}>{!!failure&&!row&&<Text style={s.error}>{failure}</Text>}{children}</EditContext.Provider></Review.Provider>
     {row && <Modal visible animationType="slide" onRequestClose={close}>
       <SafeAreaView style={s.screen}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content,{backgroundColor:c.mist,flexGrow:1}]}>

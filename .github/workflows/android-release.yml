@@ -1,0 +1,94 @@
+# Builds the Spendi Android app (live variant only, never the demo) and publishes it
+# as a GitHub Release. The newest APK is always at:
+#   https://github.com/samuelbusayo/Spendi/releases/latest/download/Spendi.apk
+#
+# Required repository secret:
+#   ANDROID_KEYSTORE_BASE64  base64 of the keystore whose SHA-1 is registered in the
+#                            Google Cloud Android OAuth client. Without it Gmail sign-in fails,
+#                            so the build stops instead of shipping a broken app.
+# Optional repository variable:
+#   SPENDI_AI_URL            Spendi Insights endpoint (defaults to the deployed worker).
+name: Android release
+
+on:
+  push:
+    branches: [main, android-demo-live-builds]
+    paths-ignore: ['docs/**', '**/*.md', 'server/**', '.maestro/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SPENDI_KEYSTORE: ${{ github.workspace }}/../release.keystore
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check and tests
+        run: npm run check
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Add the ANDROID_KEYSTORE_BASE64 secret (see docs/RELEASE.md). Gmail sign-in needs the registered key."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 --decode > "$SPENDI_KEYSTORE"
+          keytool -list -v -keystore "$SPENDI_KEYSTORE" -storepass android | grep -E "SHA1:"
+
+      - name: App configuration
+        run: echo "EXPO_PUBLIC_SPENDI_AI_URL=${{ vars.SPENDI_AI_URL || 'https://spendi-insights.spendi2026.workers.dev' }}" > .env
+
+      - name: Build Spendi APK
+        run: node scripts/build-android.mjs live --prebuild --abis=arm64-v8a,armeabi-v7a
+        env:
+          CI: 1
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f "$SPENDI_KEYSTORE"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spendi-apk
+          path: builds/Spendi.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0-build.${{ github.run_number }}
+          name: Spendi 0.1.0 (build ${{ github.run_number }})
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: builds/Spendi.apk
+          body: |
+            **Download:** https://github.com/samuelbusayo/Spendi/releases/latest/download/Spendi.apk
+
+            Android 7.0+ phones (64-bit and 32-bit ARM). Open the file on your phone and allow
+            "Install unknown apps" if Android asks. Built from ${{ github.sha }}.

@@ -1,3 +1,4 @@
+import { useNetworkState } from 'expo-network';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lagosDate } from '../../domain/validation';
 import { defaultConfig, fetchStory, offlineReason, usableEndpoint } from '../../insights/client';
@@ -20,7 +21,9 @@ export function useInsights(scope: InsightScope) {
   const tone = profile.gistTone;
   const config = useMemo(defaultConfig, []);
   const aiAvailable = !!usableEndpoint(config.endpoint);
-  const useAi = aiAvailable && profile.aiStories;
+  const network = useNetworkState();
+  const online = network.isConnected === true && network.isInternetReachable !== false;
+  const useAi = aiAvailable && profile.aiStories && online;
   const today = lagosDate();
   const facts = useMemo(() => buildFacts({ rows, links, scope, asOf: today, plans: profile.plans }), [rows, links, scope, today, profile.plans]);
   const store: BriefStore = session?.briefs ?? previewStore;
@@ -65,15 +68,16 @@ export function useInsights(scope: InsightScope) {
   // One automatic gist per day, scope and tone, once the ledger has loaded.
   useEffect(() => {
     const key = `${scope}:${tone}:${facts.period.to}:${useAi}`;
-    if (!loaded || refreshing || latest || busy || !hasActivity || attempted.current.has(key)) return;
+    if (!loaded || refreshing || busy || !hasActivity || attempted.current.has(key)) return;
+    if (latest && (!useAi || latest.source === 'ai')) return;
     attempted.current.add(key);
     void generate();
   }, [loaded, refreshing, latest, busy, hasActivity, scope, tone, facts.period.to, useAi, generate]);
 
-  // Turning AI on asks for a fresh AI gist straight away.
+  // Retry a failed AI gist once when connectivity or consent returns.
   const wasAi = useRef(useAi);
   useEffect(() => {
-    if (useAi && !wasAi.current && loaded && hasActivity) void generate();
+    if (!useAi && wasAi.current) attempted.current.clear();
     wasAi.current = useAi;
   }, [useAi]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -82,5 +86,5 @@ export function useInsights(scope: InsightScope) {
     ? { story: latest.story, source: latest.source, model: latest.model, note, brief: latest, stale: latest.metrics.spentKobo !== facts.totals.spent.kobo || latest.metrics.earnedKobo !== facts.totals.earned.kobo }
     : { story: preview, source: 'offline', model: null, note, brief: null, stale: false };
 
-  return { facts, briefs, history, displayed, busy, error, generate, aiAvailable, useAi, tone, loaded };
+  return { facts, briefs, history, displayed, busy, error, generate, aiAvailable, online, useAi, tone, loaded };
 }

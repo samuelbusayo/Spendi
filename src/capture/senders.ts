@@ -23,7 +23,7 @@ export const DEFAULT_SENDER_RULES: readonly SenderRule[] = [
   { institution: 'Providus Bank', smsSenders: ['Providus'], emailDomains: ['providusbank.com'] },
   { institution: 'Keystone Bank', smsSenders: ['Keystone'], emailDomains: ['keystonebankng.com'] },
   { institution: 'Kuda', smsSenders: ['Kuda'], emailDomains: ['kuda.com'] },
-  { institution: 'OPay', smsSenders: ['OPay'], emailDomains: ['opay-inc.com', 'opayweb.com'] },
+  { institution: 'OPay', smsSenders: ['OPay'], emailDomains: ['opay-nigeria.com', 'opay-inc.com', 'opayweb.com'] },
   { institution: 'PalmPay', smsSenders: ['PalmPay'], emailDomains: ['palmpay.com'] },
   { institution: 'Moniepoint', smsSenders: ['Moniepoint'], emailDomains: ['moniepoint.com'] },
 ];

@@ -29,8 +29,13 @@ export function validBank(entry:BankEntry){
 export function registeredScope(entries:Registration[]){
  const rules=DEFAULT_SENDER_RULES.filter(rule=>entries.some(e=>validBank(e)&&e.bank===rule.institution));
  const resolve=({institution,accountMask,currency}:AccountHint)=>{
-   if(currency!=='NGN'||!accountMask||accountMask.length!==4)return null;
-   const matches=entries.filter(e=>e.bank===institution&&e.ending===accountMask);
+   if(currency!=='NGN')return null;
+   // Banks alert only their own customers: an alert with no account number belongs to the
+   // user's single registered account at that bank. Two or more stay unassigned for review.
+   const atBank=entries.filter(e=>e.bank===institution);
+   if(!accountMask)return atBank.length===1?atBank[0]!.id:null;
+   if(accountMask.length!==4)return null;
+   const matches=atBank.filter(e=>e.ending===accountMask);
    return matches.length===1?matches[0]!.id:null;
  };
  return {rules,resolve};

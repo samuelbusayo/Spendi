@@ -8,7 +8,7 @@ import { getRandomBytes, randomUUID } from 'expo-crypto';
 import { AppSessionProvider, useAppSession } from './src/accounts/AppSession';
 import { expoSecretStore } from './src/accounts/expoSecretStore';
 import { createDeviceAdapters } from './src/sources/deviceAdapters';
-import { SettingsScreen } from './src/ui/settings/SettingsScreen';
+import { PermissionsPanel, SettingsScreen } from './src/ui/settings/SettingsScreen';
 import {Onboarding} from './src/ui/onboarding/Onboarding';
 import {bankLabel,registerBanks,bankKey,type Registration} from './src/capture/registeredBanks';
 import { Dashboard } from './src/ui/Dashboard';
@@ -160,6 +160,7 @@ function LedgerApp({ session,leave }: { session: LocalSession;leave:()=>void }) 
       gmail={statusLabel(app.sources.gmail?.status??'not_connected').label}
       source={<SourceCard kind="gmail" view={app.sources.gmail}/>} security={<Security/>}
       widget={!!widget} statement={<Statement/>} askNotifications={()=>prepareNotifications(true)}
+      permissions={close=><PermissionsPanel onClose={close}/>}
       device={<SettingsScreen stats={{transactions:rows.length,accounts:accounts.length,needsReview:rows.filter(r=>r.needsReview).length}}/>}/>
     {adding && <ManualEntry session={session} accounts={accounts} onSaved={refresh} onClose={() => setAdding(false)} />}
   </LedgerContext.Provider>;

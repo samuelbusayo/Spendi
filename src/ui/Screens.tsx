@@ -49,7 +49,7 @@ export function usePeriodSummary(period: Period) {
     }
     const categories = [...byCategory].sort((x, y) => (y[1] > x[1] ? 1 : -1))
       .map(([name, total], i) => ({ name, total, share: spent ? Number(total * 1000n / spent) / 10 : 0, color: CATEGORY_COLORS[i % CATEGORY_COLORS.length]! }));
-    const unresolved = inPeriod.filter(r => !r.narration || !r.purpose || (r.purpose === 'expense' && !r.category)).length;
+    const unresolved = inPeriod.filter(canResolve).length;
     return { rows: inPeriod, earned, spent, categories, unresolved, label: period==='today'?'today':period === 'week' ? 'this week' : 'this month' };
   }, [rows, period, today]);
 }
@@ -197,30 +197,41 @@ export function HomeScreen({ name = 'there' }: { name?: string }) {
 
 /* ---------------- Transactions ---------------- */
 
+const canResolve = (r:Row) => r.status === 'posted' && (!r.direction || eligible(r));
 function Details({r}:{r:Row}){
   const [expanded,toggle]=useState(false);
   const [note,setNote]=useState(r.narration??'');
   const [choice,select]=useState('');
   const apply=useReviewEdit();
-  const credit=r.direction==='credit';
+  const [picked,pick]=useState<Row['direction']>(null);
+  const [saving,setSaving]=useState(false);
+  const direction=r.direction??picked;
+  const credit=direction==='credit';
   const options=credit?['Salary','Freelance','Business','Gift','Other income']:['Food','Transport','Data','Rent','Shopping','Bills','Health','Other'];
   return <View>
     <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>toggle(!expanded)} style={{flexDirection:'row',alignItems:'center',paddingRight:12}}>
       <View style={{flex:1}}><TxRow r={r}/></View>
-      <ChevronDown size={16} color={c.ink} style={{transform:[{rotate:expanded?'180deg':'0deg'}]}}/>
+      <Text style={st.txMeta}>{expanded?'Close':'Resolve'}</Text>
+      <ChevronDown size={20} color={c.ink} style={{transform:[{rotate:expanded?'180deg':'0deg'}]}}/>
     </Pressable>
     {expanded&&<View style={{padding:16,gap:12,backgroundColor:'#F3F7EF'}}>
-      <Text style={st.txTitle}>{naira(r.amountKobo)} · Money {credit?'in':'out'}</Text>
+      <Text style={st.txTitle}>{naira(r.amountKobo)} · {direction?(credit?'Money in':'Money out'):'Choose direction'}</Text>
+      {!r.direction&&<View style={ui.wrap}>{(['credit','debit'] as const).map(d=>
+        <Choice key={d} label={d==='credit'?'Money in':'Money out'} active={direction===d}
+          press={()=>{if(direction!==d){pick(d);select('')}}}/>)}</View>}
       <Text style={st.body}>{r.accountName} · {r.date} · {r.status}</Text>
       {r.reference&&<Text style={st.body}>{r.reference}</Text>}
       <TextInput accessibilityLabel="Description" placeholder="What was this for?" value={note} onChangeText={setNote} style={st.search}/>
+      {direction&&<>
       <Text style={st.txTitle}>Choose a category</Text>
       <View style={ui.wrap}>{[...options,'Own transfer','Savings','Loan'].map(x=><Choice key={x} label={x} active={choice===x} press={()=>select(x)}/>)}</View>
-      <Pressable accessibilityRole="button" disabled={!choice} style={[ui.action,!choice&&{opacity:0.45}]} onPress={()=>{
+      <Pressable accessibilityRole="button" disabled={!choice||saving} style={[ui.action,(!choice||saving)&&{opacity:0.45}]} onPress={async()=>{
         const purpose=choice==='Own transfer'?'own_transfer':choice==='Savings'?'savings':choice==='Loan'?'loan':credit?'income':'expense';
-        apply({...r,narration:note.trim()||choice,purpose,category:choice,needsReview:0});
-        toggle(false);
-      }}><Text style={st.txTitle}>Apply category</Text></Pressable>
+        setSaving(true);
+        const saved=await apply({...r,direction,narration:note.trim()||choice,purpose,category:choice,needsReview:0});
+        setSaving(false);
+        if(saved)toggle(false);
+      }}><Text style={st.txTitle}>{saving?'Saving…':'Apply category'}</Text></Pressable></>}
     </View>}
   </View>;
 }
@@ -231,7 +242,7 @@ function Choice({label,active,press}:{label:string;active:boolean;press:()=>void
 }
 const ui=StyleSheet.create({
   wrap:{flexDirection:'row',flexWrap:'wrap',gap:7},
-  choice:{minHeight:42,justifyContent:'center',paddingHorizontal:12,borderRadius:22,backgroundColor:c.paper,borderWidth:1,borderColor:'#DDE6DD'},
+  choice:{minHeight:48,justifyContent:'center',paddingHorizontal:12,borderRadius:22,backgroundColor:c.paper,borderWidth:1,borderColor:'#DDE6DD'},
   action:{minHeight:48,alignItems:'center',justifyContent:'center',borderRadius:24,backgroundColor:c.lime},
   panel:{padding:18,gap:14},
   kicker:{color:'#486454',fontSize:11,fontWeight:'800',letterSpacing:1.4,textTransform:'uppercase'},
@@ -252,7 +263,7 @@ export function TransactionsScreen(){
   const [query,setQuery]=useState('');
   const sum=usePeriodSummary(period);
   const list=sum.rows.filter(r=>{
-    const match=filter==='All'||(filter==='Unresolved'?eligible(r):filter==='Income'?r.purpose==='income':r.purpose==='expense'||r.purpose==='fee');
+    const match=filter==='All'||(filter==='Unresolved'?canResolve(r):filter==='Income'?r.purpose==='income':r.purpose==='expense'||r.purpose==='fee');
     return match&&[r.narration,r.category,r.accountName,r.reference].join(' ').toLowerCase().includes(query.trim().toLowerCase());
   });
   return <ScrollView style={st.screen} contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
@@ -266,7 +277,7 @@ export function TransactionsScreen(){
     </View>}
     {filter==='Unresolved'&&<Text style={st.body}>Open a transaction to add a description and choose its category.</Text>}
     <View style={st.search}><Search size={18} color={c.muted}/><TextInput accessibilityLabel="Search transactions" placeholder="Search transactions" value={query} onChangeText={setQuery} style={{flex:1,minWidth:0,minHeight:48,color:c.ink}}/></View>
-    <View style={st.card}>{list.map(r=>eligible(r)?<Details key={r.id} r={r}/>:<TxRow key={r.id} r={r}/>)}
+    <View style={st.card}>{list.map(r=>canResolve(r)?<Details key={r.id} r={r}/>:<TxRow key={r.id} r={r}/>)}
       {!list.length&&<Text style={[st.body,{padding:20}]}>{filter==='Unresolved'&&!query?'You’re all caught up.':'No matching transactions.'}</Text>}
     </View>
     {(filter==='All'||filter==='Expenditure')&&<Breakdown sum={sum}/>}

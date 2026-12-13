@@ -42,10 +42,13 @@ function AccountCard({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
   </Card>;
 }
 
-function PermissionsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function PermissionsPanel({ onClose }: { onClose: () => void }) {
   const { sources } = useAppSession();
-  return <Sheet visible={visible} onClose={onClose} title="Permissions, explained">
-    <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 18 }}>
+  const [failed,setFailed]=useState(false);
+  return <ScrollView style={{ flex: 1, backgroundColor: palette.paper }} contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 48 }}>
+    <Button label="‹ Back to settings" variant="ghost" onPress={onClose} />
+    <Text accessibilityRole="header" style={{ fontSize: 26, fontWeight: '800', color: palette.ink, letterSpacing: -0.6 }}>Permissions, explained</Text>
+    <View style={{ gap: 18 }}>
       {(['gmail'] as const).map(kind => {
         const view = sources[kind];
         const status = statusLabel(view?.status ?? 'not_connected');
@@ -68,10 +71,11 @@ function PermissionsSheet({ visible, onClose }: { visible: boolean; onClose: () 
         <Text style={{ fontSize: 17, fontWeight: '700', color: palette.ink }}>Never requested</Text>
         <Text style={{ color: palette.muted, fontSize: 14, lineHeight: 20 }}>Bank logins, card details, contacts, location or the ability to move money.</Text>
       </View>
-    </ScrollView>
-    <Button label="Open Android app settings" variant="secondary" onPress={() => { void openAppSettings().catch(() => undefined); }} />
+    </View>
+    <Button label="Open Android app settings" variant="secondary" onPress={() => { void openAppSettings().catch(() => setFailed(true)); }} />
+    {failed&&<Text accessibilityRole="alert">Open Settings → Apps → Spendi → Permissions on your phone.</Text>}
     <Button label="Done" onPress={onClose} />
-  </Sheet>;
+  </ScrollView>;
 }
 
 /** C1 + C6 settings: account, sources, privacy and local data. */
@@ -89,6 +93,7 @@ export function SettingsScreen({ stats }: { stats: LedgerStats }) {
     return () => { live = false; };
   }, [preferences, account.profileId]);
 
+  if (permissions) return <PermissionsPanel onClose={() => setPermissions(false)} />;
   const attention = (['gmail'] as const).filter(kind => ['revoked', 'expired', 'error'].includes(sources[kind]?.status ?? ''));
 
   return <ScrollView style={{ flex: 1, backgroundColor: palette.paper }} contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 48 }}>
@@ -152,6 +157,5 @@ export function SettingsScreen({ stats }: { stats: LedgerStats }) {
         </ScrollView>
       </KeyboardAvoidingView>
     </Sheet>
-    <PermissionsSheet visible={permissions} onClose={() => setPermissions(false)} />
   </ScrollView>;
 }

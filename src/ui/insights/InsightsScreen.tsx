@@ -208,8 +208,8 @@ function AiCard({ available, enabled, toggle }: { available: boolean; enabled: b
   if (!available) return <Text style={s.body}>Gists are written on this phone. AI stories aren’t set up in this build.</Text>;
   return <View style={[s.card, { borderRadius: 24 }]}>
     <Text style={s.heading}>{enabled ? 'AI stories are on' : 'Make the gist sharper with AI'}</Text>
-    <Text style={s.body}>AI stories send this period’s totals, category and weekday totals, recent gist summaries and well-known merchant names to Spendi’s AI service, which uses OpenAI. Your transaction descriptions, account numbers, references and individual payments stay on this phone. Figures are checked against your records before they show.</Text>
-    <Toggle label="AI stories and chat" detail={enabled ? 'On · turn off any time' : 'Off · offline gists only'} value={enabled} onChange={toggle} />
+    <Text style={s.body}>AI runs automatically when online. Chat sends your messages. AI stories send this period’s totals, category and weekday totals, recent gist summaries and well-known merchant names to Spendi’s AI service, which uses OpenAI. Your transaction descriptions, account numbers, references and individual payments stay on this phone. Figures are checked against your records before they show.</Text>
+    <Toggle label="AI stories and chat" detail={enabled ? 'Automatic · offline when disconnected' : 'Off · offline gists only'} value={enabled} onChange={toggle} />
   </View>;
 }
 

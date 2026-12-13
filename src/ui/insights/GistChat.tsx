@@ -6,7 +6,8 @@ import MessageCircleMore from 'lucide-react-native/icons/message-circle-more';
 import SendHorizontal from 'lucide-react-native/icons/send-horizontal';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import X from 'lucide-react-native/icons/x';
-import { defaultConfig, fetchReply } from '../../insights/client';
+import { defaultConfig, fetchReply, usableEndpoint } from '../../insights/client';
+import { useJourney } from '../Journey';
 import type { BriefDigest, ChatTurn, GistTone, LifestyleFacts, Story } from '../../insights/types';
 import { colors as c } from '../theme';
 
@@ -34,6 +35,10 @@ export function GistChatButton(props: Props) {
 
 function GistChat({ facts, story, history, tone, useAi, close }: Props & { close: () => void }) {
   const config = useRef(defaultConfig()).current;
+  const { save, profile } = useJourney();
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const canUseAi = !!usableEndpoint(config.endpoint);
   const greeting = tone === 'pidgin'
     ? `${story.headline}. Wetin you wan make I explain? Ask me anything about ${facts.period.label}.`
     : `${story.headline}. What would you like explained? Ask me anything about ${facts.period.label}.`;
@@ -66,11 +71,24 @@ function GistChat({ facts, story, history, tone, useAi, close }: Props & { close
           <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' }}><Sparkles size={20} color={c.lime} /></View>
           <View style={{ flex: 1 }}>
             <Text accessibilityRole="header" style={{ color: c.ink, fontWeight: '800', fontSize: 18 }}>Spendi Gist</Text>
-            <Text style={{ color: c.muted, fontSize: 12.5 }}>{useAi ? 'AI answers from your insight totals' : 'Offline answers from your insight totals'} · {facts.period.label}</Text>
+            <Text style={{ color: c.muted, fontSize: 12.5 }}>{useAi ? 'AI online' : profile.aiStories && canUseAi ? 'Offline · AI resumes when connected' : 'Offline answers'} · {facts.period.label}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Close chat" onPress={close} hitSlop={8}
             style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: c.mist }}><X size={22} color={c.ink} /></Pressable>
         </View>
+        {!profile.aiStories && canUseAi && <View style={{ margin: 12, marginBottom: 0, padding: 14, gap: 8, borderRadius: 18, backgroundColor: c.paper, borderWidth: 1, borderColor: c.line }}>
+          <Text style={{ color: c.ink, fontWeight: '700', fontSize: 15 }}>Answers are offline</Text>
+          <Text style={{ color: c.muted, fontSize: 13, lineHeight: 18 }}>Allow automatic AI stories and chat when online. Spendi sends chat messages, spending summaries, known merchant names and recent gists to its AI service (OpenAI). Avoid typing private details. Offline answers work without internet. You can turn AI off in Insights.</Text>
+          <Pressable accessibilityRole="button" disabled={saving} onPress={async () => {
+              setSaving(true);
+              setFailed(!await save({ aiStories: true }));
+              setSaving(false);
+            }}
+            style={{ alignSelf: 'flex-start', minHeight: 48, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 24, backgroundColor: c.lime }}>
+            <Text style={{ color: c.ink, fontWeight: '800' }}>Allow automatic AI</Text>
+          </Pressable>
+          {failed && <Text accessibilityRole="alert">Could not save your choice. Try again.</Text>}
+        </View>}
         <ScrollView ref={scroll} contentContainerStyle={{ padding: 16, gap: 12, width: '100%', maxWidth: 560, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
           {messages.map(message => <Bubble key={message.id} message={message} />)}
           {busy && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: c.paper, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: c.line }}>

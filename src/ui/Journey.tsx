@@ -11,7 +11,7 @@ import {colors as c,useStyles} from './theme';
 import {Button} from './kit';
 import {amount} from './Money';
 
-export type Panel='Add to Spendi'|'Accounts'|'Import statement'|'Transaction sources'|'Notifications'|'Categories'|'Financial preferences'|'Recurring charges'|'Edit profile'|'Security & privacy'|'Invite friends'|'Help & feedback'|'Appearance'|'Home-screen widget'|'Spending trends'|'Device settings';
+export type Panel='Add to Spendi'|'Accounts'|'Import statement'|'Transaction sources'|'Notifications'|'Categories'|'Financial preferences'|'Recurring charges'|'Edit profile'|'Security & privacy'|'Invite friends'|'Help & feedback'|'Appearance'|'Home-screen widget'|'Spending trends'|'Device settings'|'Permissions';
 export const defaults={first:'',last:'',phone:'',referral:'',categories:[] as string[],customOnly:false,transfer:'Own transfer',answers:[] as string[],plans:[] as Budget[],mask:true,appearance:'Light',aiStories:false,aiSort:false,gistTone:'pidgin' as GistTone};
 export type Profile=typeof defaults;
 export type JourneyState={

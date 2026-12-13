@@ -89,6 +89,24 @@ test('A4: saved correction persists, learns a rule, and survives later imports',
   assert.equal((await f.ledger.getTransaction(f.profileId, blank))!.needsReview, 0);
 });
 
+test('review saves an unknown direction with the description and category', async t => {
+  const f = await fixture(t);
+  const result = await f.ledger.saveBatch(f.profileId, [f.candidate({
+    direction: null, purpose: null, category: null, narration: null,
+  })]);
+  const id = result.transactionIds[0]!;
+  const before = await f.ledger.getTransaction(f.profileId, id);
+  assert.equal(before?.direction, null);
+  assert.equal(before?.needsReview, 1);
+  await f.ledger.updateTransaction(f.profileId, id, {
+    direction: 'credit', narration: 'Consulting', purpose: 'income', category: 'Freelance',
+  });
+  const saved = await f.ledger.getTransaction(f.profileId, id);
+  assert.equal(saved?.direction, 'credit');
+  assert.equal(saved?.category, 'Freelance');
+  assert.equal(saved?.needsReview, 0);
+});
+
 test('refund link: suggested, confirmed, applied once and capped at the original', async t => {
   const f = await fixture(t);
   const buy = await f.ledger.saveBatch(f.profileId, [f.candidate({ amountKobo: 10_000_00, narration: 'JUMIA ORDER', purpose: null, category: null, date: '2026-11-03' })]);
