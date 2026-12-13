@@ -28,7 +28,7 @@ if (flags.has('--prebuild') || !existsSync(gradle) || !readFileSync(gradle, 'utf
 
 try {
   writeFileSync(variantFile, original.replace(line, `export const APP_VARIANT: 'live' | 'demo' = '${variant}';`));
-  const gradlew = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
+  const gradlew = `"${join(root, 'android', process.platform === 'win32' ? 'gradlew.bat' : 'gradlew')}"`;
   const abis = flags.has('--all-abis') ? '' : ' -PreactNativeArchitectures=arm64-v8a';
   run(`${gradlew} app:assembleRelease -x lint -x test --build-cache -PspendiVariant=${variant}${abis}`, join(root, 'android'));
 } finally {

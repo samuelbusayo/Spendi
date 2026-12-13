@@ -11,10 +11,16 @@ const path = require('path');
 const { withAppBuildGradle, withAndroidManifest, withDangerousMod } = require('expo/config-plugins');
 
 const MARK = '// spendi-variants';
+const PACKAGING_MARK = '// spendi-packaging';
 
 function withVariantGradle(config) {
   return withAppBuildGradle(config, cfg => {
     let src = cfg.modResults.contents;
+    if (!src.includes(PACKAGING_MARK)) {
+      // Google auth/api-client jars each ship these files; Android packaging rejects duplicates.
+      src = src.replace(/(\nandroid\s*\{)/, `$1\n    ${PACKAGING_MARK}\n    packaging { resources { excludes += ['META-INF/INDEX.LIST', 'META-INF/DEPENDENCIES'] } }`);
+    }
+    cfg.modResults.contents = src;
     if (src.includes(MARK)) return cfg;
     src = src.replace(/(\n\s*defaultConfig\s*\{)/, `\n${MARK}\ndef spendiVariant = (findProperty('spendiVariant') ?: 'live').toString()\nif (!['live', 'demo'].contains(spendiVariant)) throw new GradleException("spendiVariant must be live or demo")\n$1`);
     src = src.replace(/(\n(\s*)versionName [^\n]+\n)/, `$1$2manifestPlaceholders = [spendiAppName: spendiVariant == 'demo' ? 'Spendi Demo' : 'Spendi']\n$2if (spendiVariant == 'demo') applicationIdSuffix '.demo'\n`);
