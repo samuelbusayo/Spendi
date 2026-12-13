@@ -20,7 +20,7 @@ function AccountCard({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
       <Glyph letter={guest ? 'G' : (account.email?.[0] ?? '@').toUpperCase()} tone={guest ? 'neutral' : 'good'} size={52} />
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={{ fontSize: 18, fontWeight: '700', color: palette.ink }} numberOfLines={1}>{guest ? 'Guest' : account.email}</Text>
-        <Pill label={guest ? 'Offline guest' : 'Email account · this phone'} tone={guest ? 'neutral' : 'good'} />
+        <Pill label={guest ? 'Offline guest' : account.google?'Google account · this phone':'Email account · this phone'} tone={guest ? 'neutral' : 'good'} />
       </View>
     </View>
     <Text style={{ color: palette.muted, fontSize: 14.5, lineHeight: 21 }}>
@@ -46,7 +46,7 @@ function PermissionsSheet({ visible, onClose }: { visible: boolean; onClose: () 
   const { sources } = useAppSession();
   return <Sheet visible={visible} onClose={onClose} title="Permissions, explained">
     <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 18 }}>
-      {(['sms', 'gmail'] as const).map(kind => {
+      {(['gmail'] as const).map(kind => {
         const view = sources[kind];
         const status = statusLabel(view?.status ?? 'not_connected');
         return <View key={kind} style={{ gap: 8 }}>
@@ -89,7 +89,7 @@ export function SettingsScreen({ stats }: { stats: LedgerStats }) {
     return () => { live = false; };
   }, [preferences, account.profileId]);
 
-  const attention = (['sms', 'gmail'] as const).filter(kind => ['revoked', 'expired', 'error'].includes(sources[kind]?.status ?? ''));
+  const attention = (['gmail'] as const).filter(kind => ['revoked', 'expired', 'error'].includes(sources[kind]?.status ?? ''));
 
   return <ScrollView style={{ flex: 1, backgroundColor: palette.paper }} contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 48 }}>
     <View style={{ gap: 4, marginBottom: 4 }}>
@@ -104,10 +104,10 @@ export function SettingsScreen({ stats }: { stats: LedgerStats }) {
     <AccountCard onAuth={setAuthMode} />
 
     <SectionTitle>Data sources</SectionTitle>
-    <SourceCard kind="sms" view={sources.sms} />
+
     <SourceCard kind="gmail" view={sources.gmail} />
     <View style={k.group}>
-      <ListRow title="Manual entries" detail="Always on. Add a transaction from Home or Transactions." right={<Pill label="On" tone="good" />} />
+      <ListRow title="Manual entries" detail="Always on. Add a transaction from Home." right={<Pill label="On" tone="good" />} />
     </View>
 
     <SectionTitle>Privacy</SectionTitle>
@@ -141,7 +141,7 @@ export function SettingsScreen({ stats }: { stats: LedgerStats }) {
     <View style={k.group}>
       <ListRow title="Replay introduction" detail="See the welcome and connection steps again." onPress={() => { void session.restartOnboarding(); }} />
       <Divider />
-      <ListRow title="Spendi never moves money" detail="No bank logins or payment access. Insights are calculated on this phone." />
+      <ListRow title="Spendi never moves money" detail="No bank logins or payment access. Insights are calculated on this phone; optional AI stories share totals only." />
     </View>
 
     <Sheet visible={authMode !== null} onClose={() => setAuthMode(null)} title={authMode === 'signIn' ? 'Sign in' : 'Create account'}>

@@ -1,10 +1,11 @@
+import {Preferences} from '../settings/preferences';
+import {bankKey, registeredScope, type Registration} from '../capture/registeredBanks';
+import {TransientError} from '../capture/errors';
 import { randomUUID } from 'expo-crypto';
 import type { LocalSession } from '../db/open';
 import { expoSecretStore } from '../accounts/expoSecretStore';
 import { ConsentRequiredError } from '../capture/errors';
 import { DEFAULT_SENDER_RULES, gmailSenderQuery } from '../capture/senders';
-import { androidSmsInbox, requestSmsPermission, smsSupported } from '../capture/sms/nativeSms';
-import { SmsReader } from '../capture/sms/smsReader';
 import { GmailReader } from '../capture/gmail/gmailReader';
 import { GmailClient } from '../capture/gmail/gmailClient';
 import { googleAuthorization } from '../capture/gmail/googleAuth';
@@ -12,32 +13,30 @@ import { GmailTokenManager } from '../capture/gmail/tokens';
 import { captureAdapter } from './captureBridge';
 import { unavailableAdapter } from './registry';
 
-export function createDeviceAdapters({ db, ledger }: LocalSession, profileId: string) {
+export function createDeviceAdapters({ db, ledger }: LocalSession, profileId: string, mailbox?:string) {
   const common = {
     db, ledger, newId: randomUUID,
     detector: { senderRules: DEFAULT_SENDER_RULES, defaultCurrency: 'NGN', allowUnverifiedSenders: false },
   };
   const window = { lookbackDays: 30, pageSize: 50 };
-  const sms = captureAdapter({
-    ...common, channel: 'sms', reader: () => new SmsReader(androidSmsInbox, window),
-    access: {
-      unsupportedReason: () => smsSupported() ? null : 'SMS requires an Android build with inbox access. You can still add entries manually.',
-      check: async () => await androidSmsInbox.hasReadPermission() ? 'granted' : 'denied',
-      request: requestSmsPermission, revoke: async () => {},
-    },
-  });
-
+  const sms = unavailableAdapter('sms', 'Gmail is the only automatic source.');
   const key = 'spendi.gmail.mailbox.' + profileId;
   if (!googleAuthorization) {
     const gmail = unavailableAdapter('gmail', 'Gmail requires the Android build with Google Play services.');
     gmail.revokeAccess = async () => { await expoSecretStore.deleteItem(key); throw new Error('Remove access at Google'); };
     return { sms, gmail };
   }
-  const tokens = new GmailTokenManager(expoSecretStore, googleAuthorization, key);
+  const tokens = new GmailTokenManager(expoSecretStore, googleAuthorization, key, mailbox);
   const gmail = captureAdapter({
     ...common, channel: 'gmail',
-    reader: (_, signal) => new GmailReader(new GmailClient(tokens, fetch, undefined, signal), {
-      ...window, senderQuery: gmailSenderQuery(common.detector.senderRules), mailboxKey: tokens.mailboxKey,
+    accountScope: async () => {
+      const entries=await new Preferences(db).get<Registration[]>(profileId,bankKey,[]);
+      const {rules,resolve}=registeredScope(entries);
+      if(!rules.length)throw new TransientError('Add a bank account before connecting Gmail.');
+      return {rules,resolveAccount:async hint=>resolve(hint)};
+    },
+    reader: (_, signal, detector) => new GmailReader(new GmailClient(tokens, fetch, undefined, signal), {
+      ...window, senderQuery: gmailSenderQuery(detector.senderRules!), mailboxKey: tokens.mailboxKey,
     }),
     access: {
       unsupportedReason: () => null,

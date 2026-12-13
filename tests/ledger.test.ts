@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { Ledger } from '../src/db/ledger';
-import { migrate } from '../src/db/migrations';
+import { migrate, migrations } from '../src/db/migrations';
 import type { TransactionCandidate } from '../src/domain/types';
 import { activityByCurrency, money } from '../src/domain/display';
 import { normalizeDate, parseNaira } from '../src/domain/validation';
@@ -13,8 +13,8 @@ test('migrations are repeatable and create all required tables', async t => {
   const f = await fixture(t);
   await migrate(f.db);
   const tables = await f.db.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table'");
-  for (const name of ['profiles', 'accounts', 'sources', 'transactions', 'reviews', 'bills', 'goals', 'contributions', 'preferences', 'transaction_sources']) assert.ok(tables.some(row => row.name === name));
-  assert.equal((await f.db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version, 1);
+  for (const name of ['profiles', 'accounts', 'sources', 'transactions', 'reviews', 'bills', 'goals', 'contributions', 'preferences', 'transaction_sources', 'category_rules', 'transaction_links', 'notifications']) assert.ok(tables.some(row => row.name === name));
+  assert.equal((await f.db.getFirstAsync<{ user_version: number }>('PRAGMA user_version'))?.user_version, migrations.length);
 });
 
 test('offline manual save persists once after database close and reopen', async t => {

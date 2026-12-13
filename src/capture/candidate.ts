@@ -36,6 +36,7 @@ export function toCandidate(alert: RawAlert, detection: DetectedTransaction, sou
     status: detection.status,
     reference: detection.reference,
     narration: detection.narration,
+    ...(alert.channel==='gmail'?{gmailAt:detection.occurredAt??alert.receivedAt,counterparty:detection.counterparty??null}:{}),
     purpose: detection.purpose,
     category: null,
   };

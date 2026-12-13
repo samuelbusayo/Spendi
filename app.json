@@ -4,8 +4,15 @@
     "slug": "spendi",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
-    "android": { "package": "com.spendi.app", "allowBackup": false },
-    "plugins": ["expo-sqlite"]
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.spendi.app",
+      "allowBackup": false
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-notifications",
+      "./plugins/withSpendiVariants"
+    ]
   }
 }

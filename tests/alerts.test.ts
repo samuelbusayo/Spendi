@@ -31,8 +31,8 @@ test('B3/B4 synthetic subjectless alert extracts exact money, mask, reference, m
 test('B4 neutral subjects, blank subjects, body-only direction, currency and receipt rollover', () => {
   for (const subject of [null, '  ', 'Account activity', 'Payment notification']) {
     const d = parse('You have received USD 23.09 from Amina. Reference: T-88', { subject });
-    assert.deepEqual([d.amountKobo, d.currency, d.direction, d.narration, d.date],
-      [2309, 'USD', 'credit', 'From Amina', '2026-12-01']);
+    assert.deepEqual([d.amountKobo, d.currency, d.direction, d.narration, d.counterparty, d.date],
+      [2309, 'USD', 'credit', null, 'From Amina', '2026-12-01']);
     assert.ok(d.flags.includes('date_from_receipt'));
   }
   assert.equal(parse('Received NGN 50.01 from Obi').direction, 'credit');
@@ -99,4 +99,11 @@ test('synthetic Appendix raw messages parse without relying on fixture IDs, date
         [match[1], match[2], Number(match[3]) * 100, match[4], match[5]!.slice(0, 10), match[6] || null]);
     }
   }
+});
+
+test('Gmail keeps recipient separate from a missing or generic description',()=>{
+  const alert=parse('You sent NGN 123.45 to Ayo Provision Store. Ref: ABC123. Narration: Transfer');
+  assert.equal(alert.counterparty,'To Ayo Provision Store');
+  assert.equal(alert.narration,null);
+  assert.ok(alert.flags.includes('missing_narration'));
 });

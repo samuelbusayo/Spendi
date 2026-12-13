@@ -8,6 +8,7 @@ import { Banner, Bullet, Button, Card, Glyph, Pill, Sheet, Toggle, palette } fro
 
 /** Explains a permission before the OS/OAuth prompt so the request is never a surprise. */
 export function PermissionSheet({ kind, visible, onAllow, onClose }: { kind: ConnectableSourceKind; visible: boolean; onAllow: () => void; onClose: () => void }) {
+  const [agreed,agree]=useState(false);
   const copy = SOURCE_COPY[kind];
   return <Sheet visible={visible} onClose={onClose} title={`Connect ${copy.name}`}>
     <ScrollView contentContainerStyle={{ gap: 16 }} style={{ flexGrow: 0 }}>
@@ -22,8 +23,9 @@ export function PermissionSheet({ kind, visible, onAllow, onClose }: { kind: Con
       <Bullet title="Changing your mind" body={copy.revoke} tone="warn" />
       {kind === 'sms' && <Text style={{ color: palette.muted, fontSize: 13, lineHeight: 19 }}>If you decline, Spendi keeps working with manual entries.</Text>}
     </ScrollView>
-    <Button label={kind === 'sms' ? 'Continue to Android permission' : 'Continue to Google sign-in'} onPress={onAllow} />
-    <Button label="Not now" variant="ghost" onPress={onClose} />
+    <Toggle label="I understand this access" detail="I can disconnect at any time." value={agreed} onChange={agree}/>
+    <Button disabled={!agreed} label={kind === 'sms' ? 'Continue to Android permission' : 'Continue to Google sign-in'} onPress={()=>{agree(false);onAllow()}} />
+    <Button label="Not now" variant="ghost" onPress={()=>{agree(false);onClose()}} />
   </Sheet>;
 }
 

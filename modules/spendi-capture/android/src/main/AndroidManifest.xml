@@ -1,3 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <uses-permission android:name="android.permission.READ_SMS" />
+  <application>
+    <receiver android:name=".SpendiWidget" android:exported="false" android:label="Spendi">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/spendi_widget"/>
+    </receiver>
+  </application>
 </manifest>

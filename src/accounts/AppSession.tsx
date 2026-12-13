@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { watchSmsInbox } from '../capture/sms/nativeSms';
 import { AppState } from 'react-native';
 import type { LedgerDatabase } from '../db/connection';
 import { AuthService, type ActiveAccount, type AuthDeps } from './auth';
@@ -14,11 +13,13 @@ export interface AppSessionDeps {
   db: LedgerDatabase;
   ledger: AuthDeps['ledger'];
   secrets: SecretStore;
-  adapters(profileId: string): Record<ConnectableSourceKind, IngestionAdapter>;
+  googleIdentity?: AuthDeps['googleIdentity'];
+  adapters(profileId: string, mailbox?:string): Record<ConnectableSourceKind, IngestionAdapter>;
   newId: () => string;
   randomBytes: (n: number) => Uint8Array;
 }
 
+type AccountInfo = {email:string;google?:boolean;first?:string;last?:string;phone?:string};
 interface AppSessionValue {
   account: ActiveAccount;
   onboarded: boolean;
@@ -26,9 +27,17 @@ interface AppSessionValue {
   restartOnboarding(): Promise<void>;
   auth: {
     register(email: string, password: string): Promise<void>;
-    signIn(email: string, password: string): Promise<void>;
+    signIn(email: string, password: string): Promise<AccountInfo>;
+    google():Promise<AccountInfo>;
     signOut(): Promise<void>;
     continueAsGuest(): Promise<void>;
+    /** Signed-in email profile only. */
+    hasRecoveryCode(): Promise<boolean>;
+    /** Returns the new code once; show it and ask the user to save it. */
+    createRecoveryCode(password: string): Promise<string>;
+    changePassword(currentPassword: string, nextPassword: string): Promise<void>;
+    /** Signs in on success. Returns the replacement code (null if it could not be saved; the old code then still works). */
+    resetPassword(email: string, recoveryCode: string, nextPassword: string): Promise<string | null>;
   };
   sources: Record<ConnectableSourceKind, SourceView | null>;
   controller: SourceSyncController;
@@ -72,18 +81,19 @@ export function AppSessionProvider({ deps, fallback, children }: {
     (async () => {
       const [restored, flag] = await Promise.all([auth.restore(), deps.secrets.getItem(SECRET_KEYS.onboarded).catch(() => null)]);
       if (!live) return;
-      setOnboarded(flag === '1');
+      setOnboarded(restored.kind === 'email' && flag === 'gmail-v2.' + restored.profileId);
       setAccount(restored);
     })().catch(() => { if (live) setStartError(true); });
     return () => { live = false; };
   }, [auth, deps, attempt]);
 
   const profileId = account?.profileId;
+  const mailbox = account?.google ? account.email ?? undefined : undefined;
   const controller = useMemo(() => {
     if (!profileId) return null;
-    const adapters = deps.adapters(profileId);
+    const adapters = deps.adapters(profileId,mailbox);
     return new SourceSyncController({ profileId, repo, getAdapter: kind => adapters[kind] });
-  }, [profileId, deps, repo]);
+  }, [profileId, mailbox, deps, repo]);
 
   useEffect(() => {
     if (!controller) return;
@@ -123,42 +133,50 @@ export function AppSessionProvider({ deps, fallback, children }: {
   }, [controller]);
 
   useEffect(() => {
-    if (!controller) return;
+    if (!controller || !onboarded) return;
     const lifecycle = new AbortController();
     lastForegroundSync.current = 0;
     void foreground(lifecycle.signal).catch(() => undefined);
     const sub = AppState.addEventListener('change', state => { if (state === 'active') void foreground(lifecycle.signal).catch(() => undefined); });
-    return () => { lifecycle.abort(); sub.remove(); };
-  }, [controller, foreground]);
-
-  const smsEnabled = sources?.controller === controller && sources?.sms.enabled;
-  useEffect(() => {
-    if (!controller || !smsEnabled) return;
-    let stopped = false;
-    let scheduled = false;
-    const stop = watchSmsInbox(async () => {
-      if (scheduled || AppState.currentState !== 'active') return;
-      scheduled = true;
-      // An insertion can follow the active scan's final query but precede its commit.
-      if (controller.isBusy('sms')) await controller.sync('sms').catch(() => undefined);
-      scheduled = false;
-      if (!stopped && AppState.currentState === 'active') await controller.sync('sms').catch(() => undefined);
-    });
-    return () => { stopped = true; stop(); };
-  }, [controller, smsEnabled]);
+    const timer=setInterval(()=>{
+      if(AppState.currentState==='active')void foreground(lifecycle.signal).catch(()=>undefined);
+    },AUTO_SYNC_AFTER_MS);
+    return () => { clearInterval(timer); lifecycle.abort(); sub.remove(); };
+  }, [controller, foreground, onboarded]);
 
   if (startError || !account || !controller) return <>{fallback({ error: startError, retry: () => setAttempt(n => n + 1) })}</>;
 
   const bump = () => setLedgerVersion(v => v + 1);
+  async function signedIn(active:ActiveAccount, first?:string, last?:string):Promise<AccountInfo>{
+    const saved = await preferences.get<Pick<AccountInfo,'first'|'last'|'phone'>>(active.profileId,'journey',{}).catch(()=>null);
+    setAccount(active);
+    return {email:active.email!, google:active.google, first:saved?.first||first,last:saved?.last||last,phone:saved?.phone};
+  }
   const value: AppSessionValue = {
     account, onboarded, controller, sources: sources?.controller === controller ? sources : { sms: null, gmail: null }, ledgerVersion, preferences,
-    completeOnboarding: async () => { await deps.secrets.setItem(SECRET_KEYS.onboarded, '1').catch(() => undefined); setOnboarded(true); },
+    completeOnboarding: async () => { await deps.secrets.setItem(SECRET_KEYS.onboarded, 'gmail-v2.' + account.profileId).catch(() => undefined); setOnboarded(true); },
     restartOnboarding: async () => { await deps.secrets.deleteItem(SECRET_KEYS.onboarded).catch(() => undefined); setOnboarded(false); },
     auth: {
       register: async (email, password) => setAccount(await auth.register(email, password)),
-      signIn: async (email, password) => setAccount(await auth.signIn(email, password)),
-      signOut: async () => setAccount(await auth.signOut()),
+      signIn: async (email, password) => signedIn(await auth.signIn(email, password)),
+      google:async()=>{
+        const result=await auth.signInWithGoogle();
+        return signedIn(result.account,result.first,result.last);
+      },
+      signOut: async () => {
+        const guest=await auth.signOut();
+        setOnboarded(false);
+        setAccount(guest);
+      },
       continueAsGuest: async () => { if (account.kind !== 'guest') setAccount(await auth.continueAsGuest()); },
+      hasRecoveryCode: () => account.kind === 'email' ? auth.hasRecoveryCode(account.profileId) : Promise.resolve(false),
+      createRecoveryCode: password => auth.createRecoveryCode(account.profileId, password),
+      changePassword: (current, next) => auth.changePassword(account.profileId, current, next),
+      resetPassword: async (email, code, next) => {
+        const result = await auth.resetPassword(email, code, next);
+        setAccount(result.account);
+        return result.recoveryCode;
+      },
     },
     runSource: async (kind, action) => {
       const outcome = await controller[action](kind);

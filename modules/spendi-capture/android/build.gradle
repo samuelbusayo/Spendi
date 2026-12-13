@@ -9,5 +9,13 @@ android {
   namespace 'com.spendi.capture'
 }
 dependencies {
+  implementation 'androidx.credentials:credentials:1.5.0'
+  implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+  implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+  // ID token verification uses NetHttpTransport, without the Apache transport.
+  implementation('com.google.api-client:google-api-client:2.7.2') {
+    exclude group: 'org.apache.httpcomponents'
+    exclude group: 'com.google.http-client', module: 'google-http-client-apache-v2'
+  }
   implementation 'com.google.android.gms:play-services-auth:22.0.0'
 }

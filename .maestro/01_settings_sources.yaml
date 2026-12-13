@@ -1,0 +1,29 @@
+# Settings: account card, SMS/Gmail source cards, permission explainer.
+# Expo Go has no native capture module, so sources must show "Unavailable".
+appId: host.exp.exponent
+name: Settings and source status
+tags: [settings, sources]
+---
+- runFlow: _reset.yaml
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: ".*in control"
+    direction: UP
+- assertVisible: ".*in control"
+- assertVisible: "ACCOUNT"
+- scrollUntilVisible:
+    element: "SMS bank alerts"
+- assertVisible: "SMS bank alerts"
+- scrollUntilVisible:
+    element: "Gmail alerts"
+- assertVisible: "Gmail alerts"
+- assertVisible: "Status: Unavailable"
+- scrollUntilVisible:
+    element: "Permissions, explained"
+- tapOn: "Permissions, explained"
+- assertVisible: "Open Android app settings"
+- scrollUntilVisible:
+    element: "Done"
+- tapOn: "Done"
+- assertNotVisible: "Open Android app settings"
+- takeScreenshot: .maestro/out/01_settings

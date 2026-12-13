@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useContext,useState, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from './theme';
+import { Night, colors } from './theme';
 
 /** C1/C6 UI primitives. Mobile-first: 52dp touch targets, single column, high contrast. */
 export const palette = {
@@ -34,11 +34,12 @@ export function Button({ label, onPress, variant = 'primary', busy, disabled, ac
   accessibilityHint?: string;
   style?: ViewStyle;
 }) {
+  const dark=useContext(Night);
   const inactive = disabled || busy;
   const v = k[variant];
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={accessibilityHint}
     accessibilityState={{ disabled: !!inactive, busy: !!busy }} disabled={inactive} onPress={onPress}
-    style={({ pressed }) => [k.button, v, pressed && { opacity: 0.85 }, inactive && { opacity: 0.5 }, style]}>
+    style={({ pressed }) => [k.button, v, dark&&variant==='ghost'&&{backgroundColor:colors.mist}, pressed && { opacity: 0.85 }, inactive && { opacity: 0.5 }, style]}>
     {busy ? <ActivityIndicator color={variant === 'primary' || variant === 'danger' ? palette.white : palette.green} /> :
       <Text style={[k.buttonText, variant === 'primary' || variant === 'danger' ? { color: palette.white } : variant === 'ghost' ? { color: palette.green } : { color: palette.ink }]}>{label}</Text>}
   </Pressable>;
@@ -99,7 +100,8 @@ export function ListRow({ title, detail, right, onPress, accessibilityHint }: { 
 export function Divider() { return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: palette.line, marginLeft: 16 }} />; }
 
 export function Toggle({ label, detail, value, onChange, disabled }: { label: string; detail?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="switch" accessibilityState={{ checked: value, disabled }} disabled={disabled} onPress={() => onChange(!value)} style={k.listRow}>
+  const dark=useContext(Night);
+  return <Pressable accessibilityRole="switch"  accessibilityState={{ checked: value, disabled }} disabled={disabled} onPress={() => onChange(!value)} style={[k.listRow,dark&&{backgroundColor:colors.mist,borderRadius:14,padding:12}]}>
     <View style={{ flex: 1, gap: 2 }}><Text style={k.rowTitle}>{label}</Text>{detail ? <Text style={k.rowDetail}>{detail}</Text> : null}</View>
     <View style={[k.track, value && { backgroundColor: palette.green }]}><View style={[k.thumb, value && { transform: [{ translateX: 20 }] }]} /></View>
   </Pressable>;
@@ -127,7 +129,7 @@ export function Bullet({ title, body, tone = 'good' }: { title: string; body: st
 }
 
 export const k = StyleSheet.create({
-  button: { minHeight: 52, borderRadius: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 52, borderRadius: 32, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
   primary: { backgroundColor: palette.green },
   secondary: { backgroundColor: palette.white, borderWidth: 1, borderColor: palette.line },
   ghost: { backgroundColor: 'transparent' },

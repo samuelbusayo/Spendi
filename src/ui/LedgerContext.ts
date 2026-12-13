@@ -1,10 +1,14 @@
 import { createContext, useContext } from 'react';
 import type { LocalSession } from '../db/open';
-import type { AccountRecord, TransactionRecord } from '../domain/types';
+import type { AccountRecord, LinkSuggestion, TransactionRecord } from '../domain/types';
 
 export interface LedgerViewData {
   session: LocalSession;
   rows: TransactionRecord[];
+  categoryOptions?:string[];
+  transferName?:string;
+  balances?: import("../engine/safeToSpend").AccountBalance[];
+  links?: LinkSuggestion[];
   accounts: AccountRecord[];
   refresh: () => Promise<void>;
   refreshing: boolean;

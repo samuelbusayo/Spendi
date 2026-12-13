@@ -66,3 +66,23 @@ export function transactionDate(text: string, receivedAt: string): { date: strin
   }
   return { date: received, fromReceipt: true };
 }
+
+/** Prefer a labelled Lagos transaction time. Date-only delayed mail uses end of that day. */
+export function alertInstant(text:string,date:string,receivedAt:string):string{
+  const received=Date.parse(receivedAt);
+  const iso=ISO.exec(text);
+  if(iso?.[7]){
+    const instant=Date.parse(iso[0].replace(' ','T'));
+    if(instant<=received&&lagosDate(new Date(instant))===date)return new Date(instant).toISOString();
+  }
+  const match=/\b(?:time\s*[:=-]\s*|(?:\d{2,4}[-/]\d{1,2}[-/]\d{2,4})[ T]+)(\d{1,2}):([0-5]\d)(?::([0-5]\d))?\s*(am|pm)?\b/i.exec(text);
+  if(match){
+    let hour=Number(match[1]);
+    if(match[4] && hour>=1 && hour<=12)hour=hour%12+(match[4].toLowerCase()==='pm'?12:0);
+    if(hour<24){
+      const at=Date.parse(date+'T'+String(hour).padStart(2,'0')+':'+match[2]+':'+(match[3]??'00')+'+01:00');
+      if(at<=received)return new Date(at).toISOString();
+    }
+  }
+  return new Date(Math.min(received,Date.parse(date+'T23:59:59.999+01:00'))).toISOString();
+}

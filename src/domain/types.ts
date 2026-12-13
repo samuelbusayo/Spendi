@@ -17,6 +17,8 @@ export interface TransactionCandidate {
   status: TransactionStatus | null;
   reference: string | null;
   narration: string | null;
+  gmailAt?: string | null;
+  counterparty?: string | null;
   purpose: Purpose | null;
   category: string | null;
 }
@@ -41,10 +43,32 @@ export interface TransactionRecord {
   status: TransactionStatus | null;
   reference: string | null;
   narration: string | null;
+  gmailAt?: string | null;
+  counterparty?: string | null;
   purpose: Purpose | null;
   category: string | null;
   needsReview: number;
+  userEdited: number;
+  deferredUntil: string | null;
+  classifiedBy: string | null;
+  categoryScore?: number | null;
+  editedAt?: string;
 }
+
+export interface TransactionPatch {
+  narration?: string | null;
+  direction?: Direction;
+  status?: TransactionStatus;
+  purpose?: Purpose;
+  category?: string | null;
+  accountId?: string | null;
+}
+
+export type ReviewReason = 'missing_narration' | 'unknown_direction' | 'unknown_status' | 'unknown_purpose' | 'unknown_account' | 'link_refund' | 'possible_own_transfer';
+
+export interface LinkSuggestion { id: string; kind: 'refund' | 'reversal' | 'own_transfer'; transactionId: string; targetId: string; status: 'suggested' | 'confirmed' | 'rejected' }
+
+export interface ReviewItem { transaction: TransactionRecord; reasons: ReviewReason[]; links: LinkSuggestion[] }
 
 export interface LedgerAPI {
   saveBatch(profileId: string, candidates: readonly TransactionCandidate[]): Promise<SaveBatchResult>;

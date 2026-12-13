@@ -18,4 +18,4 @@ export function unavailableAdapter(kind: ConnectableSourceKind, reason?: string)
   };
 }
 
-export const CONNECTABLE_SOURCES: readonly ConnectableSourceKind[] = ['sms', 'gmail'];
+export const CONNECTABLE_SOURCES: readonly ConnectableSourceKind[] = ['gmail'];

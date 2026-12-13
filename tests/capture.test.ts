@@ -1,3 +1,4 @@
+import {bankLabel,checkNumber,registeredScope,registerBanks,searchBanks} from '../src/capture/registeredBanks';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -208,4 +209,63 @@ test('B4 simulated stale page tokens restart the fixed search, throttling retrie
   }, undefined, abort.signal);
   await assert.rejects(new GmailReader(aborted, { ...options, senderQuery }).readPage(null), TransientError);
   assert.equal(requests, 1);
+});
+
+test('bank search accepts names, aliases and codes and checks NUBAN without dropping leading zeros',()=>{
+ assert.equal(searchBanks('044')[0]?.name,'Access Bank');
+ assert.equal(searchBanks('alat')[0]?.name,'Wema Bank');
+ assert.equal(searchBanks('100004')[0]?.name,'OPay');
+ assert.equal(checkNumber('Access Bank','0123456784'),'checksum');
+ assert.equal(checkNumber('Access Bank','0123456785'),'invalid');
+ assert.equal(checkNumber('OPay','0123456789'),'format');
+ assert.equal(checkNumber('OPay','123'),'invalid');
+});
+
+test('registered Gmail banks restrict both sender query and ledger attribution; a changed list rescans safely',async t=>{
+ const reader:CaptureReader={channel:'gmail',readPage:async()=>({
+   alerts:[debit,debit.replace('1876','4455'),debit.replace('1876','9999'),debit.replace('**1876',''),debit].map((body,i)=>({
+     channel:'gmail' as const,body,messageId:'bank-'+i,sender:i===4?'alerts@zenithbank.com':'alerts@gtbank.com',
+     subject:null,receivedAt:new Date(now()).toISOString()
+   })),nextCursor:'done',done:true
+ })};
+ const {f,deps,cursor}=await setup(t,reader);
+ async function add(ending:string){
+   const entry={bank:'GTBank',ending};
+   return {...entry,id:await f.ledger.createAccount(f.profileId,bankLabel(entry),'NGN')};
+ }
+ const one=await add('1876'),two=await add('4455');
+ await assert.rejects(registerBanks(f.db,f.profileId,[one,one]));
+ await assert.rejects(registerBanks(f.db,f.profileId,[{...one,id:f.accountId}]));
+ const sync=async(entries:typeof one[])=>{
+   const scope=registeredScope(entries);
+   assert.equal(gmailSenderQuery(scope.rules),'{from:gtbank.com}');
+   assert.equal(scope.resolve({institution:'GTBank',accountMask:'1876',currency:'USD'}),null);
+   return runCaptureSync({...deps,detector:{...detector,senderRules:scope.rules},requireRegisteredAccount:true,resolveAccount:async hint=>scope.resolve(hint)});
+ };
+ await registerBanks(f.db,f.profileId,[one]);
+ const first=await sync([one]);
+ assert.equal(first.added,1);
+ assert.equal(first.ignored.account_not_registered,3);
+ assert.equal(await cursor(),'done');
+ await registerBanks(f.db,f.profileId,[one]);
+ assert.equal(await cursor(),'done');
+ await registerBanks(f.db,f.profileId,[one,two]);
+ assert.equal(await cursor(),null);
+ const second=await sync([one,two]);
+ assert.equal(second.added,1);
+ assert.equal(second.matched,1);
+ assert.deepEqual((await f.ledger.listTransactions(f.profileId)).map(x=>x.accountId).sort(),[one.id,two.id].sort());
+});
+
+test('first Gmail grant targets signed-in Google identity and rejects a different mailbox',async()=>{
+  const store=new MemorySecretStore();
+  const email='ada@example.test';
+  const tokens=new GmailTokenManager(store,{
+    async authorize(target,interactive){assert.equal(target,email);assert.equal(interactive,true);return 'access'},
+    async clearToken(){},async revoke(){}
+  },'mailbox',email);
+  await assert.rejects(tokens.connect(async()=>'someone@example.test'),ConsentRequiredError);
+  assert.equal(await store.getItem('mailbox'),null);
+  await tokens.connect(async()=>email);
+  assert.equal(await store.getItem('mailbox'),email);
 });

@@ -106,3 +106,24 @@ test('sample reset only deletes sample-only records in the selected profile', as
   assert.equal(await repo.resetSamples(f.profileId), 0);
   assert.equal((await f.ledger.listTransactions(f.profileId)).length, 1);
 });
+
+test('Google subject restores its own ledger independently of a matching password email', async t=>{
+  const f=await fixture(t);
+  const secrets=new MemorySecretStore();
+  const email='ada@example.test';
+  const identity={subject:'123456789',email,first:'Ada',last:'Okafor'};
+  const create=()=>new AuthService({db:f.db,ledger:f.ledger,secrets,randomBytes,newId:randomUUID,iterations:30,googleIdentity:async()=>identity});
+  const auth=create();
+  const password=await auth.register(email,'Example42');
+  const google=await auth.signInWithGoogle();
+  assert.notEqual(google.account.profileId,password.profileId);
+  assert.equal(google.account.google,true);
+  assert.equal(google.first,'Ada');
+  assert.deepEqual(await create().restore(),google.account);
+  assert.deepEqual(await auth.signIn(email,'Example42'),password);
+  identity.email='new@example.test';
+  const returning=await auth.signInWithGoogle();
+  assert.equal(returning.account.profileId,google.account.profileId);
+  assert.equal(returning.account.email,identity.email);
+  await assert.rejects(auth.signIn(identity.email,'Example42'),{code:'bad_credentials'});
+});

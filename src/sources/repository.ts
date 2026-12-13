@@ -112,6 +112,9 @@ export class SourceRepository {
       await tx.runAsync('UPDATE bills SET paid_transaction_id = NULL WHERE profile_id = ? AND paid_transaction_id = ?', profileId, id);
       await tx.runAsync('UPDATE contributions SET transaction_id = NULL WHERE profile_id = ? AND transaction_id = ?', profileId, id);
       await tx.runAsync('DELETE FROM reviews WHERE profile_id = ? AND transaction_id = ?', profileId, id);
+      await tx.runAsync('DELETE FROM transaction_links WHERE profile_id = ? AND (transaction_id = ? OR target_id = ?)', profileId, id, id);
+      await tx.runAsync('DELETE FROM notifications WHERE profile_id = ? AND transaction_id = ?', profileId, id);
+      await tx.runAsync('UPDATE goals SET source_transaction_id = NULL WHERE profile_id = ? AND source_transaction_id = ?', profileId, id);
       await tx.runAsync('DELETE FROM transactions WHERE profile_id = ? AND id = ?', profileId, id);
     }
     return only.length;

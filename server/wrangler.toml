@@ -1,0 +1,33 @@
+# Spendi Insights API on Cloudflare Workers.
+# Deploy:  npm run worker:deploy      Local:  npm run worker:dev
+# Secrets (never put them in this file):
+#   npx wrangler secret put OPENAI_API_KEY --config server/wrangler.toml
+#   npx wrangler secret put SPENDI_APP_KEY     --config server/wrangler.toml   (optional)
+name = "spendi-insights"
+main = "worker.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+# OpenAI model ids. Stories, chat and Gmail sorting all use gpt-6-luna.
+OPENAI_MODEL = "gpt-6-luna"
+OPENAI_CHAT_MODEL = "gpt-6-luna"
+OPENAI_CLASSIFY_MODEL = "gpt-6-luna"
+# none | minimal | low | medium | high
+OPENAI_REASONING_EFFORT = "low"
+# Browser origins allowed by CORS. The Android app sends no Origin, so it is unaffected.
+ALLOWED_ORIGINS = "http://localhost:8082"
+RATE_LIMIT_REQUESTS = "30"
+RATE_LIMIT_WINDOW_MINUTES = "10"
+
+# Shared limit across Cloudflare's network: 10 AI requests per minute per IP.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
+[observability]
+enabled = true

@@ -1,0 +1,6 @@
+#root, #root div, #root input, #root textarea, #root span, #root button {
+  font-family: 'Manrope Variable', 'Segoe UI', sans-serif !important;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+#root [role=tablist] { -webkit-backdrop-filter: blur(20px); }

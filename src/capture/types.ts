@@ -25,6 +25,7 @@ export type RejectReason =
   | 'empty'
   | 'otp'
   | 'promotion'
+  | 'account_not_registered'
   | 'untrusted_sender'
   | 'no_amount'
   | 'not_transaction'
@@ -47,6 +48,8 @@ export interface DetectedTransaction {
   date: string;
   reference: string | null;
   narration: string | null;
+  counterparty?: string | null;
+  occurredAt?: string;
   purpose: Purpose | null;
   /** Last four digits of the account, when present in the alert. */
   accountMask: string | null;

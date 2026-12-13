@@ -1,6 +1,6 @@
 import type { Direction, Purpose, TransactionStatus } from '../domain/types';
 import { findMoney, primaryAmount, type MoneyToken } from './amounts';
-import { transactionDate } from './dates';
+import { alertInstant, transactionDate } from './dates';
 import { isPhoneSender, matchSender } from './senders';
 import { clauses, isSafetyClause, normalizeText } from './text';
 import type { Detection, DetectionFlag, DetectorOptions, RawAlert, RejectReason } from './types';
@@ -77,13 +77,13 @@ const REFERENCE = /\b(?:ref(?:erence)?|txn\s*(?:id|ref|no)|trans(?:action)?\s*(?
 /** Labels whose value is a narration. Strict labels may omit the separator. */
 const NARRATION_STRICT = /\b(?:desc(?:ription)?|narration|naration|narr|memo|remarks?)\b\s*[:=|\-]?\s*/gi;
 const NARRATION_LOOSE = /\b(?:details?|purpose|note|info|narrative)\b\s*[:=|]\s*/gi;
-const PARTY_LABEL = /\b(?:beneficiary|recipient|sender|from|to)(?:\s+name)?\s*[:=|]\s*([^\n|]{2,80})/i;
+const PARTY_LABEL = /\b(?:beneficiary|recipient|merchant|payee|sender|from|to)(?:\s+name)?\s*[:=|]\s*([^\n|]{2,80})/i;
 const PARTY_PHRASE = /\b(to|from)\s+((?:[A-Z][A-Za-z.'&-]*)(?:\s+[A-Z][A-Za-z.'&-]*){0,5})/;
 
 /** Where a labelled value stops: next label, balance, reference or date. */
 const VALUE_STOPS: readonly RegExp[] = [
   /\|/,
-  /\b(?:acct|account|a\/c|amt|amount|date|time|value\s+date|type|channel|location|fee|charges?|vat|status|ref(?:erence)?|txn\s*id|session\s*id|trans(?:action)?\s*(?:id|ref|no))\b\s*(?:no\.?)?\s*[:=#]/i,
+  /\b(?:beneficiary|recipient|merchant|payee|sender|narration|description|acct|account|a\/c|amt|amount|date|time|value\s+date|type|channel|location|fee|charges?|vat|status|ref(?:erence)?|txn\s*id|session\s*id|trans(?:action)?\s*(?:id|ref|no))\b\s*(?:no\.?)?\s*[:=#]/i,
   /\b(?:(?:avail(?:able)?|avl|ledger|cleared|closing|book)\s*)?bal(?:ance)?\b\s*[:=]?\s*(?:ngn|₦|usd|\$|£|€|n?\s?-?\d)/i,
   /\bref(?:erence)?\b\s*[:#=]?\s*[A-Za-z0-9/_-]*\d/i,
   /\b(?:at|on)\s+\d{1,4}[-/]\d{1,2}[-/]\d{1,4}/i,
@@ -257,7 +257,11 @@ export function detectAlert(alert: RawAlert, options: DetectorOptions): Detectio
   const purpose: Purpose | null = reversal ? (/\brefund/i.test(clean) ? 'refund' : 'reversal') : feeOnly ? 'fee' : null;
   const content = clauses(body).filter(clause => !isSafetyClause(clause)).join('\n');
   const labelled = labelledNarration(content);
-  const narration = usableNarration(labelled.found ? labelled.value : counterparty(content), ref);
+  const party = usableNarration(counterparty(content),ref);
+  const gmail = alert.channel==='gmail';
+  const description = usableNarration(labelled.found ? labelled.value : gmail ? null : party, ref);
+  const narration = gmail && description && /^(?:(?:nip|trf|transfer|payment)\s+)*(?:to|from)\s+/i.test(description) && party
+    ? null : description;
   if (labelled.found) signals.push(labelled.value ? 'narration_label' : 'narration_label_empty');
   if (!narration) flags.push('missing_narration');
 
@@ -271,6 +275,7 @@ export function detectAlert(alert: RawAlert, options: DetectorOptions): Detectio
     amountKobo: primary.kobo,
     currency: primary.currency,
     date: when.date,
+    ...(gmail?{counterparty:party,occurredAt:alertInstant(clean,when.date,alert.receivedAt)}:{}),
     reference: ref,
     narration,
     purpose,

@@ -13,7 +13,7 @@ export class GmailTokenManager {
   private token: string | null = null;
   private email: string | null = null;
 
-  constructor(private store: SecretStore, private oauth: GoogleAuthorization, private key: string) {}
+  constructor(private store: SecretStore, private oauth: GoogleAuthorization, private key: string, private readonly selectedEmail?:string) {}
 
   private async authorize(email: string | null, interactive: boolean): Promise<string> {
     try {
@@ -27,9 +27,10 @@ export class GmailTokenManager {
   /** The only interactive path. Bind the selected mailbox before reading any messages. */
   async connect(getEmail: (token: string) => Promise<string>): Promise<void> {
     const previous = await this.store.getItem(this.key);
-    const token = await this.authorize(previous, true);
+    const target = this.selectedEmail ?? previous;
+    const token = await this.authorize(target, true);
     const email = (await getEmail(token)).trim().toLowerCase();
-    if (!email || (previous && previous !== email)) throw new ConsentRequiredError();
+    if (!email || (target && target !== email)) throw new ConsentRequiredError();
     await this.store.setItem(this.key, email);
     this.email = email;
     this.token = token;
@@ -38,7 +39,7 @@ export class GmailTokenManager {
   async check(): Promise<void> {
     this.token = null;
     this.email = await this.store.getItem(this.key);
-    if (!this.email) throw new ConsentRequiredError();
+    if (!this.email || (this.selectedEmail && this.email !== this.selectedEmail)) throw new ConsentRequiredError();
     this.token = await this.authorize(this.email, false);
   }
 

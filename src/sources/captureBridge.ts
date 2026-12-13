@@ -1,6 +1,6 @@
 import type { LedgerDatabase } from '../db/connection';
 import type { LedgerAPI } from '../domain/types';
-import { ledgerAccountResolver } from '../capture/candidate';
+import { ledgerAccountResolver, type AccountResolver } from '../capture/candidate';
 import { CaptureSourceStore } from '../capture/sourceStore';
 import { runCaptureSyncOnce, type CaptureReader, type CaptureSyncReport } from '../capture/sync';
 import type { CaptureChannel, DetectorOptions } from '../capture/types';
@@ -20,10 +20,11 @@ export interface CaptureAdapterOptions {
   simulated?: boolean;
   access: CaptureAccess;
   /** Built per run so readers can pick up fresh tokens. */
-  reader: (profileId: string, signal: AbortSignal) => CaptureReader;
+  reader: (profileId: string, signal: AbortSignal, detector: DetectorOptions) => CaptureReader;
   detector: DetectorOptions;
+  accountScope?: () => Promise<{rules: NonNullable<DetectorOptions['senderRules']>; resolveAccount:AccountResolver}>;
   db: LedgerDatabase;
-  ledger: Pick<LedgerAPI, 'saveBatch'> & { createAccount(profileId: string, name: string, currency: string): Promise<string> };
+  ledger: Pick<LedgerAPI, 'saveBatch'> & { createAccount(profileId: string, name: string, currency: string): Promise<string>; recordBalance?(profileId: string, accountId: string, balanceKobo: number, asOf: string): Promise<boolean> };
   newId: () => string;
   maxPages?: number;
 }
@@ -53,11 +54,13 @@ export function captureAdapter(options: CaptureAdapterOptions): IngestionAdapter
     requestAccess: () => options.access.request(),
     revokeAccess: () => options.access.revoke(),
     async sync({ profileId, sourceId, signal }) {
-      const reader = options.reader(profileId, signal);
+      const scope = await options.accountScope?.();
+      const detector = scope ? {...options.detector, senderRules:scope.rules} : options.detector;
+      const reader = options.reader(profileId, signal, detector);
       const report = await runCaptureSyncOnce({
         ledger: options.ledger, store, profileId, sourceId,
-        reader, signal, detector: options.detector,
-        resolveAccount: ledgerAccountResolver(options.ledger, profileId),
+        reader, signal, detector, requireRegisteredAccount: !!scope,
+        resolveAccount: scope?.resolveAccount ?? ledgerAccountResolver(options.ledger, profileId),
         maxPages: options.maxPages,
       });
       return toAdapterReport(report);

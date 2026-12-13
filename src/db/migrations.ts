@@ -60,6 +60,52 @@ export const migrations = [
     profile_id TEXT NOT NULL REFERENCES profiles(id), key TEXT NOT NULL, value_json TEXT NOT NULL,
     PRIMARY KEY(profile_id,key)
   );`,
+  // v2: persistent corrections, learned rules, cross-source/refund links, goal plans, notification inbox.
+  `ALTER TABLE transactions ADD COLUMN user_edited INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE transactions ADD COLUMN deferred_until TEXT;
+  ALTER TABLE transactions ADD COLUMN classified_by TEXT;
+  CREATE INDEX transactions_reference ON transactions(profile_id, reference) WHERE reference IS NOT NULL;
+  CREATE TABLE category_rules (
+    id TEXT PRIMARY KEY, profile_id TEXT NOT NULL REFERENCES profiles(id), pattern TEXT NOT NULL,
+    direction TEXT NOT NULL CHECK(direction IN ('credit','debit','any')),
+    purpose TEXT NOT NULL CHECK(purpose IN ('income','expense','fee','own_transfer','loan','savings','refund','reversal')),
+    category TEXT, created_at TEXT NOT NULL, UNIQUE(profile_id, pattern, direction)
+  );
+  CREATE TABLE transaction_links (
+    id TEXT PRIMARY KEY, profile_id TEXT NOT NULL REFERENCES profiles(id),
+    transaction_id TEXT NOT NULL, target_id TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN ('refund','reversal','own_transfer')),
+    status TEXT NOT NULL CHECK(status IN ('suggested','confirmed','rejected')), created_at TEXT NOT NULL,
+    UNIQUE(profile_id, transaction_id, target_id),
+    FOREIGN KEY(profile_id,transaction_id) REFERENCES transactions(profile_id,id),
+    FOREIGN KEY(profile_id,target_id) REFERENCES transactions(profile_id,id)
+  );
+  ALTER TABLE goals ADD COLUMN kind TEXT NOT NULL DEFAULT 'custom' CHECK(kind IN ('custom','rent'));
+  ALTER TABLE goals ADD COLUMN recurrence TEXT CHECK(recurrence IS NULL OR recurrence IN ('yearly'));
+  ALTER TABLE goals ADD COLUMN status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed','archived'));
+  ALTER TABLE goals ADD COLUMN created_at TEXT;
+  ALTER TABLE goals ADD COLUMN source_transaction_id TEXT;
+  CREATE UNIQUE INDEX contributions_transaction ON contributions(profile_id, transaction_id) WHERE transaction_id IS NOT NULL;
+  CREATE TABLE notifications (
+    id TEXT PRIMARY KEY, profile_id TEXT NOT NULL REFERENCES profiles(id), kind TEXT NOT NULL, dedupe_key TEXT NOT NULL,
+    title TEXT NOT NULL, body TEXT NOT NULL, public_body TEXT NOT NULL, transaction_id TEXT, goal_id TEXT,
+    created_at TEXT NOT NULL, delivered_at TEXT, read_at TEXT, UNIQUE(profile_id, dedupe_key)
+  );`,
+  // v3: Insights gist history. Each row keeps the story and a metrics snapshot for later comparison.
+  `CREATE TABLE insight_briefs (
+    id TEXT PRIMARY KEY, profile_id TEXT NOT NULL REFERENCES profiles(id), created_at TEXT NOT NULL,
+    scope TEXT NOT NULL CHECK(scope IN ('week','month','quarter','year')), period_from TEXT NOT NULL, period_to TEXT NOT NULL,
+    tone TEXT NOT NULL CHECK(tone IN ('pidgin','english')), source TEXT NOT NULL CHECK(source IN ('ai','offline')), model TEXT,
+    story_json TEXT NOT NULL, metrics_json TEXT NOT NULL
+  );
+  CREATE INDEX insight_briefs_profile ON insight_briefs(profile_id, created_at DESC);`,
+  // Preserve the original transaction instant and recipient separately from a description.
+  `ALTER TABLE transactions ADD COLUMN gmail_at TEXT;
+  ALTER TABLE transactions ADD COLUMN counterparty TEXT;
+  ALTER TABLE transactions ADD COLUMN category_score REAL;
+  CREATE INDEX gmail_age ON transactions(profile_id,gmail_at) WHERE gmail_at IS NOT NULL AND user_edited=0;`,
+  // When the AI sorter last answered for a row, so each older Gmail debit is sent at most once.
+  `ALTER TABLE transactions ADD COLUMN ai_checked_at TEXT;`,
 ];
 
 export async function migrate(db: LedgerDatabase): Promise<void> {

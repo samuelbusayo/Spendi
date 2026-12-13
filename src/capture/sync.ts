@@ -39,7 +39,7 @@ export interface CaptureSyncReport {
 }
 
 export interface CaptureSyncDeps {
-  ledger: Pick<LedgerAPI, 'saveBatch'>;
+  ledger: Pick<LedgerAPI, 'saveBatch'> & { recordBalance?(profileId: string, accountId: string, balanceKobo: number, asOf: string): Promise<boolean> };
   store: CaptureSourceStore;
   profileId: string;
   sourceId: string;
@@ -47,6 +47,7 @@ export interface CaptureSyncDeps {
   signal?: AbortSignal;
   detector: DetectorOptions;
   resolveAccount: AccountResolver;
+  requireRegisteredAccount?: boolean;
   /** Upper bound per run so one sync cannot monopolise the device. */
   maxPages?: number;
 }
@@ -99,6 +100,7 @@ export async function runCaptureSync(deps: CaptureSyncDeps): Promise<CaptureSync
 
     const candidates: TransactionCandidate[] = [];
     const missing: boolean[] = [];
+    const balances: { accountId: string; balanceKobo: number; asOf: string }[] = [];
     for (const alert of result.alerts) {
       const detection = detectAlert(alert, detector);
       if (detection.kind === 'rejected') {
@@ -112,7 +114,12 @@ export async function runCaptureSync(deps: CaptureSyncDeps): Promise<CaptureSync
       } catch {
         accountId = null; // stays reviewable as unknown_account
       }
+      if (deps.requireRegisteredAccount && !accountId) {
+        report.ignored.account_not_registered = (report.ignored.account_not_registered ?? 0) + 1;
+        continue;
+      }
       candidates.push(toCandidate(alert, detection, sourceId, accountId));
+      if (accountId && detection.balanceKobo !== null && detection.status === 'posted') balances.push({ accountId, balanceKobo: detection.balanceKobo, asOf: alert.receivedAt });
       missing.push(detection.flags.includes('missing_narration'));
     }
 
@@ -158,6 +165,10 @@ export async function runCaptureSync(deps: CaptureSyncDeps): Promise<CaptureSync
       break;
     }
     if (deps.signal?.aborted) { report.state = 'disabled'; break; }
+    if (ledger.recordBalance) {
+      // Stated balances feed safe-to-spend. Older readings never replace newer ones; failures are non-fatal.
+      for (const balance of balances) await ledger.recordBalance(profileId, balance.accountId, balance.balanceKobo, balance.asOf).catch(() => false);
+    }
 
     try {
       await store.advance(profileId, sourceId, result.nextCursor);

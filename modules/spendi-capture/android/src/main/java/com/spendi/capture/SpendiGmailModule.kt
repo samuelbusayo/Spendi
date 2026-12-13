@@ -1,5 +1,16 @@
 package com.spendi.capture
 
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier
+import com.google.api.client.http.javanet.NetHttpTransport
+import com.google.api.client.json.gson.GsonFactory
+import java.util.UUID
+import expo.modules.kotlin.functions.Coroutine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.accounts.Account
 import android.app.Activity
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -34,9 +45,33 @@ class SpendiGmailModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("SpendiGmail")
 
+    // Local profile only. Never pass the credential or ID token across the JS bridge.
+    AsyncFunction("signIn") Coroutine { clientId: String ->
+      val activity = requireNotNull(appContext.currentActivity)
+      val nonce = UUID.randomUUID().toString()
+      val option = GetSignInWithGoogleOption.Builder(clientId).setNonce(nonce).build()
+      val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+      val result = CredentialManager.create(activity).getCredential(activity, request)
+      require(result.credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
+      val credential = GoogleIdTokenCredential.createFrom(result.credential.data)
+      withContext(Dispatchers.IO) {
+        val verifier = GoogleIdTokenVerifier.Builder(NetHttpTransport(), GsonFactory.getDefaultInstance())
+          .setAudience(listOf(clientId)).build()
+        val claims = requireNotNull(verifier.verify(credential.idToken)).payload
+        require(claims.emailVerified == true && claims["nonce"] == nonce)
+        mapOf(
+          "subject" to requireNotNull(claims.subject),
+          "email" to requireNotNull(claims.email),
+          "first" to (claims["given_name"] as? String ?: credential.givenName.orEmpty()),
+          "last" to (claims["family_name"] as? String ?: credential.familyName.orEmpty())
+        )
+      }
+    }
+
     AsyncFunction("authorize") { email: String?, interactive: Boolean, promise: Promise ->
       val activity = appContext.currentActivity
-      if (activity == null || (!interactive && email == null)) {
+      val context = appContext.reactContext
+      if (context == null || (interactive && activity == null) || (!interactive && email == null)) {
         unavailable(promise)
         return@AsyncFunction
       }
@@ -44,13 +79,13 @@ class SpendiGmailModule : Module() {
         .setRequestedScopes(scopes)
         .setOptOutIncludingGrantedScopes(true)
       if (email != null) request.setAccount(Account(email, "com.google"))
-      Identity.getAuthorizationClient(activity).authorize(request.build())
+      Identity.getAuthorizationClient(context).authorize(request.build())
         .addOnSuccessListener { result ->
           val resolution = result.pendingIntent
           when {
             !result.hasResolution() -> finish(result, promise)
             !interactive || resolution == null -> consentRequired(promise)
-            pending != null || activity.isFinishing -> unavailable(promise)
+            pending != null || activity == null || activity.isFinishing -> unavailable(promise)
             else -> {
               pending = promise
               try {

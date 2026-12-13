@@ -1,0 +1,9 @@
+# Close any open sheet/modal and return to the tab bar.
+appId: host.exp.exponent
+---
+- repeat:
+    times: 3
+    while:
+      notVisible: "AI Chat"
+    commands:
+      - back

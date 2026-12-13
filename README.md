@@ -8,6 +8,26 @@ Use Node 22.14+ and npm. Install dependencies with `npm ci`, then `npm start`. O
 
 `npm run check` runs strict TypeScript checks and integration tests. `npx expo export --platform android` verifies the Metro bundle without requiring an Android SDK.
 
+## AI stories (optional)
+
+Insights works offline. For AI gists and chat, run the Insights API, which holds the OpenAI key so it never ships in the app:
+
+1. Copy `server/.env.example` to `server/.env` and set `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`, `OPENAI_CHAT_MODEL`, `OPENAI_REASONING_EFFORT`).
+2. Run `npm run server` (port 8787).
+3. Start the app with `EXPO_PUBLIC_SPENDI_AI_URL` set: `http://10.0.2.2:8787` for the Android emulator, `http://localhost:8787` for the web preview, or your HTTPS deployment. Plain HTTP is only accepted for localhost and LAN addresses. If you set `SPENDI_APP_KEY` on the server, set the same value in `EXPO_PUBLIC_SPENDI_APP_KEY`.
+4. In Insights, turn on "AI stories and chat".
+
+### Hosting on Cloudflare Workers
+
+`server/worker.ts` runs the same handler on Workers. It stores nothing; the key is a Cloudflare secret.
+
+1. `npx wrangler@4 login`, then `npx wrangler@4 secret put OPENAI_API_KEY --config server/wrangler.toml` (and `SPENDI_APP_KEY` if used).
+2. `npm run worker:deploy`. The URL is printed, e.g. `https://spendi-insights.<subdomain>.workers.dev`.
+3. Build the app with `EXPO_PUBLIC_SPENDI_AI_URL` set to that URL.
+4. Optional auto-deploy: add `CLOUDFLARE_API_TOKEN` (template "Edit Cloudflare Workers") and `CLOUDFLARE_ACCOUNT_ID` as GitHub Actions secrets. `.github/workflows/deploy-worker.yml` then runs `npm run check` and deploys on pushes to `main` that touch `server/` or `src/insights/`.
+
+Models, CORS origins and limits are `[vars]` in `server/wrangler.toml`. Local testing: put `OPENAI_API_KEY=...` in `server/.dev.vars` (git-ignored) and run `npm run worker:dev` (port 8787).
+
 ## App foundation
 
 - `App.tsx`: typed Home, Transactions, Plan, AI Chat and Settings tabs. Plan and Chat describe their upcoming functionality.
@@ -46,3 +66,9 @@ A1/A2 verification on 12 December 2026: `npm run check` passed strict workspace 
 Tests use real temporary SQLite files through Node's SQLite driver and exercise the production connection queue, migrations and repository. This verifies persistence across database close/reopen, deduplication, foreign keys, isolation, review creation, exact money/date handling and rollback. It does not verify the Expo native bridge or Android lifecycle.
 
 Device acceptance: open offline, add an entry, force-stop and reopen; confirm one saved record. Repeat the same source key through the API; confirm one record. Add two identical manual purchases; confirm two records. Check all five tabs, keyboard and hardware-back behavior, and verify airplane-mode entry. Live Android SMS/Gmail/imports are outside A1/A2 and are not connected. The later financial scenarios in DEMO-CHECKS.md require B1/B2 and A3–A6 and have not been claimed as passing.
+
+## Google sign-in and Gmail permission on Android
+
+Configure an Android OAuth client for the package and signing certificate, enable the Gmail API and set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` to the Web OAuth client ID from the same Google Cloud project before starting Expo. No client secret belongs in the app. Rebuild the native module after changing Android dependencies.
+
+Credential Manager supplies a Google ID token for local sign-in. The Android module verifies the token and nonce before returning identity details. The profile is keyed by Google subject and stays separate from a password account with the same address. Gmail read access is requested separately after bank setup. Verify cancellation, a returning user, multiple Google accounts, denied permission and first sync on a signed Android build. The local web preview uses sample data and no Google services.

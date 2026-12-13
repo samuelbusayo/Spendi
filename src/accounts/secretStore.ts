@@ -17,4 +17,5 @@ export const SECRET_KEYS = {
   activeProfile: 'spendi.active_profile',
   onboarded: 'spendi.onboarded',
   credential: (profileId: string) => `spendi.credential.${profileId}`,
+  recovery: (profileId: string) => `spendi.recovery.${profileId}`,
 } as const;

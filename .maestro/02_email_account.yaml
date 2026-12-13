@@ -1,0 +1,72 @@
+# Optional email account: register, isolation from guest, sign out, sign in.
+appId: host.exp.exponent
+name: Email register, sign out, sign in
+tags: [auth]
+---
+- runFlow: _reset.yaml
+- evalScript: ${output.email = 'e2e' + Date.now() + '@example.com'}
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "ACCOUNT"
+    direction: UP
+# Start from guest.
+- runFlow:
+    when:
+      visible: "Sign out"
+    commands:
+      - tapOn: "Sign out"
+      - assertVisible: "Sign out\\?"
+      - tapOn: "Sign out"
+      - extendedWaitUntil:
+          visible: "AI Chat"
+          timeout: 10000
+      - tapOn: "Settings"
+- tapOn: "Create account"
+- tapOn: "you@example.com"
+- inputText: ${output.email}
+- tapOn:
+    text: "Password"
+    index: 1
+- inputText: "e2eTest-123"
+- tapOn: "Confirm password"
+- inputText: "e2eTest-123"
+- hideKeyboard
+- tapOn:
+    text: "Create account"
+    index: 1
+- extendedWaitUntil:
+    notVisible: "Confirm password"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "AI Chat"
+    timeout: 10000
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "ACCOUNT"
+    direction: UP
+- assertVisible: ${output.email}
+- takeScreenshot: .maestro/out/02_signed_in
+- tapOn: "Sign out"
+- assertVisible: "Sign out\\?"
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "AI Chat"
+    timeout: 10000
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "ACCOUNT"
+    direction: UP
+- assertVisible: "Guest"
+- tapOn: "Sign in"
+- tapOn: "you@example.com"
+- inputText: ${output.email}
+- tapOn:
+    text: "Password"
+    index: 1
+- inputText: "wrong-pass1"
+- hideKeyboard
+- tapOn:
+    text: "Sign in"
+    index: 1
+- assertVisible: "Email or password is incorrect."
+- takeScreenshot: .maestro/out/02_bad_password
