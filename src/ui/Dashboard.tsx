@@ -14,37 +14,67 @@ import {Journey,Page,Field,Chips,useAsyncAction,useJourney,type Panel,type Profi
 import {LedgerContext,useLedgerData} from './LedgerContext';
 import {ReviewProvider,amount} from './Money';
 import {Button,Sheet,Toggle} from './kit';
-import {useStyles,Night} from './theme';
+import Landmark from 'lucide-react-native/icons/landmark';
+import {Amount,Empty,Wash} from './Visuals';
+import Bell from 'lucide-react-native/icons/bell';
+import {useStyles,Night,colors as c, type as font} from './theme';
 import type {InboxItem} from '../notify/inbox';
 
 const Tab=createBottomTabNavigator();
 interface Props{
+ children?: ReactNode;
  reviewRequest?:{id:string|null}|null; noticeVersion?:number;
  widget?:boolean; identity:string; initial:Profile; persist?:(profile:Profile)=>Promise<void>; exit:()=>void; setup?:()=>void;
  source:ReactNode; security:ReactNode; gmail:string; device?:ReactNode; permissions?:(close:()=>void)=>ReactNode; statement?:ReactNode;
  reset?:()=>void; createAccount:(entry:BankEntry)=>Promise<void>; askNotifications?:()=>Promise<boolean>;
+ /** Web build: how to add Spendi to the Home Screen. Replaces the Android widget entry. */
+ install?:ReactNode;
 }
 function Settings({props}:{props:Props}){
  const s=useStyles();
  const {profile,open,gmail}=useJourney();
+ const [confirm,setConfirm]=useState<"reset"|"exit"|null>(null);
  const item=(icon:string,title:Panel,body:string)=>({icon,title,body,onPress:()=>open(title)});
- return <SettingsList name={[profile.first,profile.last].join(' ').trim()||props.identity} detail={props.identity+' · This phone'} items={[
+ return <><SettingsList name={[profile.first,profile.last].join(' ').trim()||props.identity} detail={props.identity+' · This phone'} items={[
  item('✎','Edit profile','Name and contact details'),item('↗','Invite friends','Share Spendi'),
  item('⇄','Transaction sources','Gmail · '+gmail),
  ...(props.permissions?[item('⚙','Permissions','Gmail, notifications and Android settings')]:[]),item('＋','Import statement','PDF or CSV'),item('◎','Accounts','Manage tracked accounts'),
  item('↻','Recurring charges','Find regular payments'),item('▦','Categories','Custom labels and transfer rules'),item('◷','Financial preferences','Income and planning habits'),
- item('◌','Notifications','Inbox and alerts'),item('◐','Appearance','Display preferences'),item('◇','Security & privacy','Device protection'),item('▤','Home-screen widget','Availability'),
+ item('◌','Notifications','Inbox and alerts'),item('◐','Appearance','Display preferences'),item('◇','Security & privacy','Device protection'),props.install?item('⤓','Install app','Add Spendi to your Home Screen'):item('▤','Home-screen widget','Availability'),
  ...(props.device?[item('⚙','Device settings','Account, permissions and local data')]:[]),item('?','Help & feedback','Using Spendi offline · v0.1.0'),
- ...(props.reset?[{icon:'↺',title:'Reset sample data',body:'Restore preview transactions',onPress:props.reset}]:[]),
- {icon:'⎋',title:'Sign out',body:'Back to sign-in',danger:true,onPress:props.exit}
+ ...(props.reset?[{icon:'↺',title:'Reset sample data',body:'Restore preview transactions',danger:true,onPress:()=>setConfirm('reset')}]:[]),
+ {icon:'⎋',title:'Sign out',body:'Back to sign-in',danger:true,onPress:()=>setConfirm('exit')}
  ]}/>
+ <Sheet title={confirm==='exit'?'Sign out?':'Reset sample data?'} visible={!!confirm} onClose={()=>setConfirm(null)}>
+   <Text style={[font.body,{color:c.muted}]}>{confirm==='exit'?'Return to sign-in on this device.':props.persist?'Reset demo transactions and their edits. Personal records will stay on this device.':'Replace preview transactions and reset preview settings.'}</Text>
+   <Button variant="danger" label={confirm==='exit'?'Sign out':'Reset samples'} onPress={()=>{
+     setConfirm(null);
+     if(confirm==='exit')props.exit();else props.reset?.();
+   }}/>
+   <Button variant="ghost" label="Cancel" onPress={()=>setConfirm(null)}/>
+ </Sheet></>
 }
 function Accounts({create}:{create:Props['createAccount']}){
  const s=useStyles();
  const {accounts,rows,balances,session}=useLedgerData();
  const {profile}=useJourney();
  return <>
- {accounts.map(a=><View style={s.card} key={a.id}><Text style={s.heading}>{a.name}</Text><Text style={s.body}>{a.currency} · {rows.filter(r=>r.accountId===a.id).length} entries</Text>{balances?.filter(b=>b.id===a.id&&b.balanceKobo!==null).map(b=><Text style={s.body} key={b.id}>{amount(b.balanceKobo!,a.currency)} · reported {b.balanceAsOf?.slice(0,10)}</Text>)}</View>)}
+ {!accounts.length&&<Empty title="No accounts yet" detail="Add a bank below to start tracking its activity."/>}
+ {accounts.map(a=>{
+   const count=rows.filter(r=>r.accountId===a.id).length;
+   const reported=balances?.find(b=>b.id===a.id&&b.balanceKobo!==null);
+   return <Wash tint={c.washSage} key={a.id}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+       <View style={{backgroundColor:c.card,borderRadius:14,padding:6}}><Landmark color={c.ink} size={16}/></View>
+       <Text style={[font.section,{color:c.ink,flex:1}]}>{a.name}</Text>
+     </View>
+     <Text style={[font.meta,{color:c.muted}]}>{a.currency} · {count} {count===1?'entry':'entries'}</Text>
+     {reported?.balanceKobo!=null&&<>
+       <Text style={[font.meta,{color:c.muted}]}>Reported balance{reported.balanceAsOf?' · '+reported.balanceAsOf.slice(0,10):''}</Text>
+       <Amount value={amount(reported.balanceKobo,a.currency)} dim={c.muted} style={[font.headline,{color:c.ink}]}/>
+     </>}
+   </Wash>;
+ })}
  <Text style={s.body}>Add a bank to include its alerts in your next Gmail sync.</Text>
  <BankAccounts entries={[]} owner={profile.first+' '+profile.last} preview={!session} change={async list=>create(list[0]!)}/>
  </>
@@ -58,10 +88,17 @@ function Inbox({items,reload,ask,review}:{review:(id:string|null)=>void;items:In
  {ask&&<Button label="Enable device alerts" onPress={()=>action.run(async()=>set(await ask()?'Device alerts enabled.':'Permission unavailable. Check Android settings.'))}/>}
  {!!message&&<Text style={s.body}>{message}</Text>}{action.error}
  {!session&&<Text style={s.body}>Sample inbox · {rows.filter(r=>r.needsReview).length} transactions need review.</Text>}
- {session&&!items.length&&<Text style={s.body}>You’re all caught up.</Text>}
- {items.map(x=><View key={x.id} style={s.card}><Text style={s.heading}>{x.title}</Text><Text style={s.body}>{x.body}</Text>
+ {session&&!items.length&&<Empty title="You’re all caught up" detail="New reminders will appear here."/>}
+ {items.map(x=><Wash key={x.id} tint={x.readAt?c.card:c.washLime}>
+ <View style={s.row}>
+   <View style={{backgroundColor:c.ink,width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center'}}><Bell size={19} color={c.lime}/></View>
+   <View style={{flex:1,gap:4}}>
+     {!x.readAt&&<Text style={[font.eyebrow,{color:c.ink}]}>● Unread</Text>}
+     <Text style={[font.row,{color:c.ink}]}>{x.title}</Text><Text style={[font.body,{color:c.muted}]}>{x.body}</Text>
+   </View>
+ </View>
  {(x.kind==='missing_narration'||x.kind==='missing_narration_batch')&&<Button label="Review now" onPress={()=>{review(x.transactionId??null);void session?.notifications.inbox.markRead(session.profileId,x.id).then(reload).catch(()=>set('Could not mark reminder read.'))}}/>}
- {!x.readAt&&<Button label="Mark read" variant="secondary" onPress={()=>action.run(async()=>{await session.notifications.inbox.markRead(session.profileId,x.id);reload()})}/>}</View>)}</>
+ {!x.readAt&&<Button label="Mark read" variant="secondary" onPress={()=>action.run(async()=>{await session.notifications.inbox.markRead(session.profileId,x.id);reload()})}/>}</Wash>)}</>
 }
 export function Dashboard(props:Props){
  const s=useStyles();
@@ -121,10 +158,12 @@ export function Dashboard(props:Props){
  {panel==='Edit profile'&&<ProfileFields next={close} identity={props.identity}/>}
  {panel==='Security & privacy'&&props.security}
  {panel==='Invite friends'&&<Invite/>}
+ {panel==='Install app'&&props.install}
  {panel==='Appearance'&&<Chips values={['Light','Dark','System default']} value={profile.appearance} pick={appearance=>{void save({appearance})}}/>}
  {panel==='Home-screen widget'&&<View style={{gap:14,backgroundColor:"white",padding:16,borderRadius:18}}>{props.widget||!session?<><Toggle label="Hide amounts in widget" detail="Show dots instead of spending on your home screen." value={profile.mask} onChange={mask=>{void save({mask})}}/>
  {!session&&<Text style={s.heading}>Monthly spending · {profile.mask?"••••":amount(rows.filter(r=>r.currency==="NGN"&&r.status==="posted"&&r.direction==="debit"&&(r.purpose==="expense"||r.purpose==="fee")).reduce((a,r)=>a+r.amountKobo,0),"NGN")}</Text>}<Text style={s.heading}>{session?"Add Spendi to your home screen":"Android widget preview"}</Text><Text style={s.body}>Touch and hold an empty space on Android, choose Widgets, then drag Spendi into place. The amount refreshes when you open Spendi. Anyone viewing your home screen can see unmasked figures.</Text></>:<Text style={s.body}>Widgets require the Android build.</Text>}</View>}
  {panel==='Help & feedback'&&<><Text style={s.heading}>How do I start?</Text><Text style={s.body}>Tap + on Home to log a payment, import a statement or connect Gmail. Use Activity to finish unlabelled entries. Transfers between your accounts stay out of spending totals.</Text><Text style={s.heading}>What works offline?</Text><Text style={s.body}>Records, budgets and insights live on this device. Gmail needs internet to refresh. Clearing app storage removes your data.</Text></>}
  </Page>}</Modal>}
+ {props.children}
  </LedgerContext.Provider></Journey.Provider></Night.Provider>
 }

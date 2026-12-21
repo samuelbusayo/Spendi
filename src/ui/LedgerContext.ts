@@ -2,6 +2,8 @@ import { createContext, useContext } from 'react';
 import type { LocalSession } from '../db/open';
 import type { AccountRecord, LinkSuggestion, TransactionRecord } from '../domain/types';
 
+export type EntryMode = 'out' | 'in' | 'between';
+
 export interface LedgerViewData {
   session: LocalSession;
   rows: TransactionRecord[];
@@ -13,7 +15,7 @@ export interface LedgerViewData {
   refresh: () => Promise<void>;
   refreshing: boolean;
   error: string | null;
-  add: () => void;
+  add: (mode?: EntryMode) => void;
 }
 
 export const LedgerContext = createContext<LedgerViewData | null>(null);

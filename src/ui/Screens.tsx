@@ -1,5 +1,19 @@
 import {HomeExtras} from './Insights';
-import {useJourney} from './Journey';
+import {useJourney,Bar} from './Journey';
+import { Amount, Empty, Mist, ObjectIcon, Wash } from './Visuals';
+import { Banner, Button } from './kit';
+import {formatDate} from '../engine/format';
+import {useNetworkState} from 'expo-network';
+import Eye from 'lucide-react-native/icons/eye';
+import EyeOff from 'lucide-react-native/icons/eye-off';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import ShoppingBag from 'lucide-react-native/icons/shopping-bag';
+import Utensils from 'lucide-react-native/icons/utensils';
+import Bus from 'lucide-react-native/icons/bus';
+import Receipt from 'lucide-react-native/icons/receipt';
+import Briefcase from 'lucide-react-native/icons/briefcase';
+import Wifi from 'lucide-react-native/icons/wifi';
+import CircleHelp from 'lucide-react-native/icons/circle-help';
 import Bell from 'lucide-react-native/icons/bell';
 import ArrowUp from 'lucide-react-native/icons/arrow-up';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
@@ -9,24 +23,23 @@ import House from 'lucide-react-native/icons/house';
 import ArrowLeftRight from 'lucide-react-native/icons/arrow-left-right';
 import Target from 'lucide-react-native/icons/target';
 import Settings from 'lucide-react-native/icons/settings';
-﻿import { useContext,useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext,useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import type { TransactionRecord as Row } from '../domain/types';
 import { lagosDate } from '../domain/validation';
 import { useLedgerData } from './LedgerContext';
 import { ReviewButton, amount, eligible, useReviewEdit } from './Money';
-import {Night,nightCanvas,colors as c} from './theme';
+import {Night,nightCanvas,colors as c, type as font,radius,useStyles} from './theme';
 
 type Period = 'today' | 'week' | 'month';
-type TabRoutes = { Home: undefined; Transactions: undefined; Plan: undefined; 'Insights': undefined; Settings: undefined };
+type TabRoutes = { Home: undefined; Transactions: undefined; Plan: undefined; Insights: { homePeriod?: 'week' | 'month' } | undefined; Settings: undefined };
 
 const naira = (kobo: number | bigint) => amount(kobo, 'NGN');
-const CATEGORY_COLORS = ['#3FCB55', '#7A86E0', '#F2D43D', '#F49AC1', '#C9CFC9', '#62B6CB'];
-const ICONS: Record<string, string> = { Food: '🍴', Transport: '🚌', Data: '📶', Rent: '🏠', Shopping: '🛍', Bills: '💡', Salary: '💼', Income: '💼' };
-const iconFor = (r: Row) => r.direction === 'credit' ? '💼' : ICONS[r.category ?? ''] ?? (r.narration ? '•' : '?');
+const CATEGORY_COLORS = [c.ink, '#63977B', '#94BE9D', '#BCDCC3', c.muted, c.lime];
+const ICONS: Record<string, typeof House> = { Food: Utensils, Transport: Bus, Data: Wifi, Rent: House, Shopping: ShoppingBag, Bills: Receipt, Salary: Briefcase, Income: Briefcase };
 
 /** Earned and spent over the same Lagos week or month. Naira only; other currencies stay out. */
 export function usePeriodSummary(period: Period) {
@@ -50,7 +63,7 @@ export function usePeriodSummary(period: Period) {
     const categories = [...byCategory].sort((x, y) => (y[1] > x[1] ? 1 : -1))
       .map(([name, total], i) => ({ name, total, share: spent ? Number(total * 1000n / spent) / 10 : 0, color: CATEGORY_COLORS[i % CATEGORY_COLORS.length]! }));
     const unresolved = inPeriod.filter(canResolve).length;
-    return { rows: inPeriod, earned, spent, categories, unresolved, label: period==='today'?'today':period === 'week' ? 'this week' : 'this month' };
+    return { rows: inPeriod, from, today, earned, spent, categories, unresolved, label: period==='today'?'today':period === 'week' ? 'this week' : 'this month' };
   }, [rows, period, today]);
 }
 
@@ -61,9 +74,9 @@ function greeting() {
 
 function PeriodToggle({ period, setPeriod }: { period: Period; setPeriod: (p: Period) => void }) {
   return <View accessibilityRole="radiogroup" style={st.toggle}>
-    {(['today', 'week', 'month'] as const).map(p => <Pressable key={p} accessibilityRole="radio" accessibilityState={{ selected: period === p }} onPress={() => setPeriod(p)}
-      style={[st.toggleItem, period === p && { backgroundColor: c.ink }]}>
-      <Text style={[st.toggleText, period === p && { color: c.paper }]}>{p==='today'?'Today':'This '+p}</Text>
+    {(['today', 'week', 'month'] as const).map(p => <Pressable key={p} accessibilityRole="radio" accessibilityState={{ checked: period === p }} aria-checked={period===p} onPress={() => setPeriod(p)}
+      style={[st.toggleItem, period === p && { backgroundColor: c.lime }]}>
+      <Text style={st.toggleText}>{p==='today'?'Today':'This '+p}</Text>
     </Pressable>)}
   </View>;
 }
@@ -71,8 +84,7 @@ function PeriodToggle({ period, setPeriod }: { period: Period; setPeriod: (p: Pe
 /* ---------------- Home ---------------- */
 
 /** Auto-advancing card stack of highlights computed from the user's own tracked activity. */
-function Highlights({ period }: { period: Period }) {
-  const sum = usePeriodSummary(period);
+function Highlights({ period, sum }: { period: Period; sum: ReturnType<typeof usePeriodSummary> }) {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const [hidden, setHidden] = useState(false);
@@ -80,29 +92,27 @@ function Highlights({ period }: { period: Period }) {
   const top = sum.categories[0];
   const net = sum.earned - sum.spent;
   const slides: { key: string; eyebrow: string; body: ReactNode }[] = [
-    { key: 'flow', eyebrow: `Your money ${sum.label}`, body: <>
-      <Text style={st.hlSmall}>You earned</Text>
-      <Text style={st.hlBig} numberOfLines={1} adjustsFontSizeToFit>{hidden ? '₦ • • • • •' : naira(sum.earned)}</Text>
-      <View style={st.hlPill}><Text style={st.hlPillText} numberOfLines={1}>↓ You spent {hidden ? '₦ • • •' : naira(sum.spent)}</Text></View>
+    { key:'flow', eyebrow:'Earned minus spent · Lagos', body: <>
+      <Amount value={hidden?'₦ • • • • •':naira(net)} dim={c.muted} style={{color:c.ink}}/>
+      <Text style={st.hlSmall}>{!sum.rows.length?'No posted naira records yet.':net>0n?'You earned more than you spent.':net<0n?'Your spending exceeded your earnings.':'Your spending matched your earnings.'}</Text>
     </> },
     { key: 'top', eyebrow: 'Where it went', body: top ? <>
-      <Text style={st.hlSmall}>Most of your spending went to</Text>
       <Text style={st.hlBig} numberOfLines={1} adjustsFontSizeToFit>{top.name}</Text>
       <View style={st.hlBar}>{sum.categories.map(cat => <View key={cat.name} style={{ flex: Math.max(cat.share, 1), backgroundColor: cat.color }} />)}</View>
       <Text style={st.hlSmall}>{top.share}% of spending · {hidden ? '₦ • • •' : naira(top.total)}</Text>
     </> : <><Text style={st.hlBig}>No spending yet</Text><Text style={st.hlSmall}>Categorised expenses will show up here.</Text></> },
-    { key: 'net', eyebrow: 'Earned minus spent', body: <>
-      <Text style={st.hlSmall}>{net >= 0n ? 'You spent less than you earned by' : 'You spent more than you earned by'}</Text>
-      <Text style={st.hlBig} numberOfLines={1} adjustsFontSizeToFit>{hidden ? '₦ • • • • •' : naira(net < 0n ? -net : net)}</Text>
-      <Text style={st.hlSmall}>Based on {sum.rows.length} tracked transaction{sum.rows.length === 1 ? '' : 's'}. Spendi never holds your money.</Text>
+    { key: 'net', eyebrow: 'Tracked activity', body: <>
+      <Text style={st.hlSmall}>{net === 0n ? 'No difference' : net > 0n ? 'Earnings exceeded spending by' : 'You spent more than you earned by'}</Text>
+      <Amount style={st.hlBig} dim={c.muted} value={hidden ? '₦ • • • • •' : naira(net < 0n ? -net : net)}/>
+      <Text style={st.hlSmall}>Based on {sum.rows.length} posted · NGN only.</Text>
     </> },
   ];
   if (sum.unresolved) slides.push({ key: 'review', eyebrow: 'Finish your story', body: <>
     <Text style={st.hlBig}>{sum.unresolved} to label</Text>
-    <Text style={st.hlSmall}>Some transactions came without a clear description, so they are not in your totals yet.</Text>
+    <Text style={st.hlSmall}>Open Activity to describe or categorise these transactions.</Text>
   </> });
 
-  useEffect(() => { setIndex(0); scroller.current?.scrollTo({ x: 0, animated: false }); }, [period]);
+  useEffect(() => { setIndex(0); scroller.current?.scrollTo({ x: 0, animated: false }); }, [period,width]);
   useEffect(() => {
     if (!width) return;
     const timer = setInterval(() => setIndex(i => {
@@ -113,75 +123,124 @@ function Highlights({ period }: { period: Period }) {
     return () => clearInterval(timer);
   }, [width, slides.length]);
 
-  return <View style={st.hlCard} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
-    <View pointerEvents="none" style={st.hlSwoosh} />
-    <View pointerEvents="none" style={st.hlSwoosh2} />
-    <Pressable accessibilityRole="button" accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'} onPress={() => setHidden(!hidden)} style={st.eye}>
-      <Text style={{ color: c.paper, fontSize: 15 }}>{hidden ? '◡' : '◉'}</Text>
-    </Pressable>
-    <ScrollView ref={scroller} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32}
-      onMomentumScrollEnd={e => width && setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}>
-      {slides.map(slide => <View key={slide.key} accessible style={{ width: width || 1, padding: 22, paddingRight: 64, gap: 8, minHeight: 186 }}>
-        <Text style={st.hlEyebrow}>{slide.eyebrow}</Text>
-        {slide.body}
-      </View>)}
-    </ScrollView>
-    <View style={st.hlDots}>{slides.map((s, i) => <Pressable key={s.key} accessibilityLabel={`Highlight ${i + 1} of ${slides.length}`} hitSlop={8}
-      onPress={() => { setIndex(i); scroller.current?.scrollTo({ x: i * width, animated: true }); }}
-      style={[st.hlDot, i === index && { width: 20, backgroundColor: c.lime }]} />)}</View>
+  const EyeIcon = hidden ? EyeOff : Eye;
+  const from = formatDate(sum.from).replace(/ \d{4}$/,'');
+  const to = formatDate(sum.today).replace(/ \d{4}$/,'');
+  const dates = sum.from===sum.today ? to : from+' – '+to;
+  return <View style={st.hlCard}>
+    <View onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
+      <Pressable accessibilityRole="button" accessibilityLabel={hidden?'Show amounts':'Hide amounts'}
+        onPress={()=>setHidden(!hidden)} style={st.eye}><EyeIcon size={18} color={c.ink}/></Pressable>
+      {width>0 && <ScrollView ref={scroller} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={e=>setIndex(Math.round(e.nativeEvent.contentOffset.x/width))}>
+        {slides.map(slide=><View key={slide.key} accessible style={{width,paddingHorizontal:16,paddingTop:18,gap:5}}>
+          <Text style={[st.hlEyebrow,{paddingRight:38}]}>{slide.eyebrow}</Text>
+          {slide.body}
+        </View>)}
+      </ScrollView>}
+    </View>
+    <View style={st.hlDots}>{slides.map((slide,i)=><Pressable key={slide.key} accessibilityRole="button"
+      accessibilityState={{selected:i===index}} accessibilityLabel={`Highlight ${i+1} of ${slides.length}`}
+      onPress={()=>{setIndex(i);scroller.current?.scrollTo({x:i*width,animated:true})}}
+      style={{minWidth:32,height:24,justifyContent:'center',alignItems:'center'}} hitSlop={6}>
+      <View style={[st.hlDot,i===index&&{width:24,backgroundColor:c.ink}]}/>
+    </Pressable>)}</View>
+    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,paddingHorizontal:14}}>
+      {([['Earned',sum.earned],['Spent',sum.spent]] as const).map(([label,value],i)=>
+        <Wash key={label} tint={i?c.washLime:c.mist} style={{flexGrow:1,flexBasis:naira(value).length>12?'100%':105,padding:11,gap:3,borderRadius:14}}>
+          <Text style={[font.meta,{color:c.muted}]}>{label}</Text>
+          <Amount value={hidden?'₦ • • •':naira(value)} dim={c.muted} style={[font.row,{fontWeight:'800',fontSize:16,color:i?c.ink:c.good}]}/>
+        </Wash>)}
+    </View>
+    <Text style={[font.meta,{color:c.muted,paddingHorizontal:16,marginTop:10}]}>
+      {dates} · {sum.rows.length} posted{sum.unresolved>0&&<Text style={{color:c.amber}}> · {sum.unresolved} to label</Text>}
+    </Text>
   </View>;
 }
 
-function Insight({ period }: { period: Period }) {
-  const sum = usePeriodSummary(period);
+function QuickAdd() {
+  const {add}=useLedgerData();
+  return <View style={{flexDirection:'row',gap:8}}>
+    {([['out','Money out'],['in','Money in'],['between','Between mine']] as const).map(([mode,label])=>
+      <Pressable key={mode} accessibilityRole="button" accessibilityLabel={label}
+        accessibilityHint="Open a draft transaction" onPress={()=>add(mode)}
+        style={({pressed})=>[st.shortcut,pressed&&{backgroundColor:c.mist}]}>
+        <ObjectIcon name={mode}/><Text style={[font.meta,{color:c.ink,fontWeight:'700',textAlign:'center'}]}>{label}</Text>
+      </Pressable>)}
+  </View>;
+}
+
+function Insight({ sum, period }: { sum: ReturnType<typeof usePeriodSummary>; period: Period }) {
+  const dark = useContext(Night);
   const top = sum.categories[0];
-  if (!top || top.name === 'Uncategorised') return null;
-  return <View style={st.insight}>
-    <View style={st.insightIcon}><Text style={{ fontSize: 18 }}>✦</Text></View>
-    <View style={{ flex: 1, gap: 4 }}>
-      <Text style={st.insightTitle}>Insight for you</Text>
-      <Text style={st.body}>{top.name} took <Text style={{ fontWeight: '800', color: c.ink }}>{top.share}%</Text> of what you spent {sum.label}, about <Text style={{ fontWeight: '800', color: c.ink }}>{naira(top.total)}</Text>.</Text>
+  const nav = useNavigation<NavigationProp<TabRoutes>>();
+  return <Pressable accessibilityRole="button" accessibilityHint="Open Insights" onPress={()=>nav.navigate('Insights', {homePeriod:period==='today'?undefined:period})}
+    style={[st.insight,dark&&{backgroundColor:c.nightSurface,borderColor:c.nightLine}]}>
+    <ObjectIcon name="gist"/>
+    <View style={{ flex:1,gap:3 }}>
+      <Text style={[font.row,{color:dark?c.paper:c.ink,fontWeight:'800'}]}>Your money gist</Text>
+      <Text style={[font.meta,{color:dark?c.mist:c.muted,lineHeight:18}]}>{top && top.name!=='Uncategorised'
+        ? `${top.name} took ${top.share}% of your spending ${sum.label} · ${naira(top.total)}.`
+        : 'Explore your spending and ask Spendi about your records.'}</Text>
     </View>
-  </View>;
+    <View style={{padding:6,backgroundColor:c.lime,borderRadius:20}}><ChevronRight color={c.ink} size={18}/></View>
+  </Pressable>;
 }
 
-export function TxRow({ r }: { r: Row }) {
-  const credit = r.direction === 'credit';
+export function TxRow({r,grouped=false}:{r:Row;grouped?:boolean}) {
+  const credit = r.direction==='credit';
+  const Icon = !r.narration?CircleHelp:r.purpose==='own_transfer'?ArrowLeftRight:ICONS[r.category??'']??(credit?Briefcase:Receipt);
+  const value=(credit?'+':r.direction==='debit'?'−':'')+amount(r.amountKobo,r.currency);
+  const account = r.accountName?.replace(/\d{5,}/g, digits=>'•••• '+digits.slice(-4));
+  const {width,fontScale}=useWindowDimensions();
+  const stack = value.length>11 || width<355 || fontScale>1.15 || (grouped && canResolve(r));
   return <View style={st.tx}>
-    <View style={st.txIcon}><Text style={{ fontSize: 17 }}>{iconFor(r)}</Text></View>
-    <View style={{ flex: 1, minWidth: 0 }}>
-      <Text numberOfLines={1} style={st.txTitle}>{r.narration || 'Needs a description'}</Text>
-      <Text numberOfLines={1} style={st.txMeta}>{r.category || (r.purpose ? r.purpose.replace('_', ' ') : 'Unclassified')} · {new Date(r.date.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</Text>
+    <View style={st.txIcon}><Icon size={18} color={c.ink}/></View>
+    <View style={{flex:1,minWidth:0,flexDirection:stack?'column':'row',alignItems:stack?'stretch':'center',gap:5}}>
+      <View style={{flexGrow:1,flexShrink:1,minWidth:0}}>
+        <Text numberOfLines={2} style={st.txTitle}>{r.narration||'Needs a description'}</Text>
+        <Text style={st.txMeta}>{[r.category||r.purpose?.replace('_',' ')||'Unclassified',account,!grouped&&formatDate(r.date)].filter(Boolean).join(' · ')}</Text>
+      </View>
+      <Amount value={value} dim={c.muted} style={[st.txAmount,credit&&{color:c.good}]}/>
     </View>
-    <Text numberOfLines={1} style={[st.txAmount, credit && { color: '#1C8A3A' }]}>{credit ? '+' : r.direction === 'debit' ? '−' : ''}{naira(r.amountKobo)}</Text>
   </View>;
 }
 
 export function HomeScreen({ name = 'there' }: { name?: string }) {
   const dark=useContext(Night);
-  const preference=useJourney().profile.answers[3];
-  const [period, setPeriod] = useState<Period>(preference==='Today'?'today':preference==='This week'?'week':'month');
-  const { error } = useLedgerData();
   const {open,unread,profile}=useJourney();
+  const preference=profile.answers[3];
+  const [period, setPeriod] = useState<Period>(preference==='Today'?'today':preference==='This week'?'week':'month');
+  const { error,refresh,refreshing,add } = useLedgerData();
+  const network=useNetworkState();
   name=profile.first||name;
   const sum = usePeriodSummary(period);
   const nav = useNavigation<NavigationProp<TabRoutes>>();
   return <SafeAreaView edges={['top']} style={[st.screen,dark&&{backgroundColor:nightCanvas}]}>
     <ScrollView contentContainerStyle={st.content}>
+      <Mist/>
       <View style={st.header}>
         <View style={st.avatar}><Text style={st.avatarText}>{name.slice(0, 1).toUpperCase()}</Text></View>
         <View style={{ flex: 1 }}>
           <Text style={[st.body,dark&&{color:c.mist}]}>{greeting()}</Text>
-          <Text style={[st.name,dark&&{color:c.paper}]} numberOfLines={1}>{name} 👋</Text>
+          <Text style={[st.name,dark&&{color:c.paper}]} numberOfLines={1}>{name}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={'Notifications, '+unread+' unread'} onPress={()=>open('Notifications')} style={st.round}><Bell color={c.ink} size={18}/>{!!unread&&<Text style={{position:'absolute',right:0,top:0,color:c.ink,backgroundColor:c.lime,borderRadius:10,paddingHorizontal:4}}>{unread}</Text>}</Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Add to Spendi" onPress={()=>open('Add to Spendi')} style={st.round}><Text style={st.roundText}>＋</Text></Pressable>
       </View>
       <PeriodToggle period={period} setPeriod={setPeriod} />
-      <Highlights period={period} />
-      {error && <Text accessibilityRole="alert" style={st.error}>{error}</Text>}
-      <ReviewButton />
-      <Insight period={period} />
+      <Highlights period={period} sum={sum}/>
+      {error && <Banner tone="bad" title="Couldn’t refresh" body={error}>
+        <Button variant="secondary" label="Retry" busy={refreshing} onPress={()=>void refresh().catch(()=>{})}/>
+      </Banner>}
+      {(network.isConnected===false || network.isInternetReachable===false)&&
+        <Banner tone="warn" title="You’re offline" body="Totals use records on this device. Gmail needs a connection to refresh."/>}
+      <QuickAdd/>
+      <Insight sum={sum} period={period}/>
+      <ReviewButton/>
+      {!sum.rows.length&&!refreshing&&!error&&<Empty title="No activity yet" detail={'No posted naira transactions '+sum.label+'.'}>
+        <Button label="Add transaction" onPress={()=>add()}/>
+      </Empty>}
       <HomeExtras/>
       <View style={st.sectionRow}>
         <Text accessibilityRole="header" style={[st.section,dark&&{color:c.paper}]}>Recent activity</Text>
@@ -189,7 +248,7 @@ export function HomeScreen({ name = 'there' }: { name?: string }) {
       </View>
       <View style={st.card}>
         {sum.rows.slice(0, 5).map(r => <TxRow key={r.id} r={r} />)}
-        {!sum.rows.length && <Text style={[st.body, { padding: 16 }]}>No tracked naira transactions {sum.label} yet.</Text>}
+        {!sum.rows.length && <Text style={[st.body, { padding: 16 }]}>{refreshing?'Loading activity…':'New entries will appear here.'}</Text>}
       </View>
     </ScrollView>
   </SafeAreaView>;
@@ -210,7 +269,7 @@ function Details({r}:{r:Row}){
   const options=credit?['Salary','Freelance','Business','Gift','Other income']:['Food','Transport','Data','Rent','Shopping','Bills','Health','Other'];
   return <View>
     <Pressable accessibilityRole="button" accessibilityState={{expanded}} onPress={()=>toggle(!expanded)} style={{flexDirection:'row',alignItems:'center',paddingRight:12}}>
-      <View style={{flex:1}}><TxRow r={r}/></View>
+      <View style={{flex:1}}><TxRow grouped r={r}/></View>
       <Text style={st.txMeta}>{expanded?'Close':'Resolve'}</Text>
       <ChevronDown size={20} color={c.ink} style={{transform:[{rotate:expanded?'180deg':'0deg'}]}}/>
     </Pressable>
@@ -236,8 +295,8 @@ function Details({r}:{r:Row}){
   </View>;
 }
 function Choice({label,active,press}:{label:string;active:boolean;press:()=>void}){
-  return <Pressable accessibilityRole="button" accessibilityState={{selected:active}} onPress={press} style={[ui.choice,active&&{backgroundColor:c.ink,borderColor:c.ink}]}>
-    <Text style={[st.pillText,active&&{color:c.paper}]}>{label}</Text>
+  return <Pressable accessibilityRole="button" accessibilityState={{selected:active}} onPress={press} style={[ui.choice,active&&{backgroundColor:c.lime,borderColor:c.ink}]}>
+    <Text style={[st.pillText,active&&{color:c.ink}]}>{label}</Text>
   </Pressable>;
 }
 const ui=StyleSheet.create({
@@ -252,13 +311,15 @@ function Breakdown({sum}:{sum:ReturnType<typeof usePeriodSummary>}){
     <Text style={st.section}>Spending by category</Text>
     {!sum.categories.length&&<Text style={st.body}>No spending recorded {sum.label}.</Text>}
     {sum.categories.map(cat=><View key={cat.name} style={{gap:7}}>
-      <View style={st.sectionRow}><Text style={st.txTitle}>{cat.name}</Text><Text style={st.body}>{naira(cat.total)} · {cat.share}%</Text></View>
+      <View style={[st.sectionRow,{flexWrap:'wrap'}]}><Text style={st.txTitle}>{cat.name}</Text><Text style={st.body}>{naira(cat.total)} · {cat.share}%</Text></View>
       <View style={{backgroundColor:'#EDF2EC',height:8,borderRadius:5}}><View style={{height:8,width:`${cat.share}%`,borderRadius:5,backgroundColor:cat.color}}/></View>
     </View>)}
   </View>;
 }
 export function TransactionsScreen(){
   const [period,setPeriod]=useState<Period>('month');
+  const s=useStyles();
+  const dark=useContext(Night);
   const [filter,setFilter]=useState('All');
   const [query,setQuery]=useState('');
   const sum=usePeriodSummary(period);
@@ -266,22 +327,41 @@ export function TransactionsScreen(){
     const match=filter==='All'||(filter==='Unresolved'?canResolve(r):filter==='Income'?r.purpose==='income':r.purpose==='expense'||r.purpose==='fee');
     return match&&[r.narration,r.category,r.accountName,r.reference].join(' ').toLowerCase().includes(query.trim().toLowerCase());
   });
-  return <ScrollView style={st.screen} contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
-    <Text style={st.pageTitle}>Transactions</Text>
+  const groups = new Map<string,Row[]>();
+  for (const row of list) {
+    const group = groups.get(row.date);
+    if (group) group.push(row);
+    else groups.set(row.date,[row]);
+  }
+  return <SafeAreaView edges={['top']} style={s.screen}><ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
+    <Mist/>
+    <Text style={s.title}>Activity</Text>
     <PeriodToggle period={period} setPeriod={setPeriod}/>
     <View style={ui.wrap}>{['All','Income','Expenditure','Unresolved'].map(label=><Choice key={label} label={label==='Unresolved'?label+' ('+sum.unresolved+')':label} active={filter===label} press={()=>setFilter(label)}/>)}</View>
-    {filter!=='Unresolved'&&<View style={[st.card,ui.panel,{flexDirection:'row',flexWrap:'wrap',backgroundColor:c.ink}]}>
-      {(['in','out'] as const).map(dir=>filter==='All'||filter===(dir==='in'?'Income':'Expenditure')?<View key={dir} style={{flexGrow:1,gap:5}}>
-        <Text style={st.hlSmall}>Total {dir}</Text><Text style={[st.total,{color:dir==='in'?c.lime:c.paper}]}>{naira(dir==='in'?sum.earned:sum.spent)}</Text>
+    {filter!=='Unresolved'&&<View style={[s.card,ui.panel,{flexDirection:'row',flexWrap:'wrap'}]}>
+      {(['in','out'] as const).map(dir=>filter==='All'||filter===(dir==='in'?'Income':'Expenditure')?<View key={dir} style={{flexBasis:naira(dir==='in'?sum.earned:sum.spent).length>8?'100%':120,flexGrow:1,maxWidth:'100%',gap:5}}>
+        <Text style={[s.body,font.meta]}>Total {dir}</Text>
+        <Amount value={naira(dir==='in'?sum.earned:sum.spent)} style={[font.headline,{fontWeight:'800'},dir==='in'&&{color:dark?c.lime:c.good}]}/>
       </View>:null)}
     </View>}
-    {filter==='Unresolved'&&<Text style={st.body}>Open a transaction to add a description and choose its category.</Text>}
+    {filter==='Unresolved'&&<Text style={s.body}>Open a transaction to add a description and choose its category.</Text>}
     <View style={st.search}><Search size={18} color={c.muted}/><TextInput accessibilityLabel="Search transactions" placeholder="Search transactions" value={query} onChangeText={setQuery} style={{flex:1,minWidth:0,minHeight:48,color:c.ink}}/></View>
-    <View style={st.card}>{list.map(r=>canResolve(r)?<Details key={r.id} r={r}/>:<TxRow key={r.id} r={r}/>)}
-      {!list.length&&<Text style={[st.body,{padding:20}]}>{filter==='Unresolved'&&!query?'You’re all caught up.':'No matching transactions.'}</Text>}
-    </View>
+    {[...groups].map(([date,items])=>{
+      const net=items.reduce((total,r)=>total+(r.direction==='credit'?1n:r.direction==='debit'?-1n:0n)*BigInt(r.amountKobo),0n);
+      return <View key={date} style={{gap:8}}>
+        <View style={[st.sectionRow,{flexWrap:'wrap'}]}>
+          <Text style={s.label}>{formatDate(date)}</Text>
+          <Text style={s.body}>{items.some(r=>!r.direction)?'Known flow':'Net flow'} · {naira(net)}</Text>
+        </View>
+        <View style={st.card}>{items.map(r=>canResolve(r)?<Details key={r.id} r={r}/>:<TxRow grouped key={r.id} r={r}/>)}</View>
+      </View>;
+    })}
+    {!list.length&&<Empty title={filter==='Unresolved'&&!query?'You’re all caught up.':'No matching transactions.'}
+      detail="Try another period or clear your filters.">
+      {!!(query||filter!=='All')&&<Button label="Clear filters" onPress={()=>{setFilter('All');setQuery('')}}/>}
+    </Empty>}
     {(filter==='All'||filter==='Expenditure')&&<Breakdown sum={sum}/>}
-  </ScrollView>;
+  </ScrollView></SafeAreaView>;
 }
 /* ---------------- Plan ---------------- */
 
@@ -294,14 +374,15 @@ export function PlanScreen({ goals, onCreate }: { goals: GoalView[]; onCreate: (
       <Text style={st.hero}>Make room for more.</Text>
       <Text style={st.body}>Set goals, track progress and build better money habits. Spendi tracks your plan; your money stays in your own bank.</Text>
       {goals.map(g => {
-        const pct = Math.min(100, Math.round(100 * g.savedKobo / g.targetKobo));
+        const reached = g.targetKobo>0 && g.savedKobo>=g.targetKobo;
+        const pct = reached?100:Math.min(99,Math.round(100*g.savedKobo/Math.max(g.targetKobo,1)));
         return <View key={g.id} style={[st.card, { padding: 18, gap: 12 }]}>
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-            <View style={[st.txIcon, { backgroundColor: '#F1F9C6' }]}><Text style={{ fontSize: 18 }}>{g.icon}</Text></View>
+            {reached?<ObjectIcon name="reached"/>:<View style={[st.txIcon, { backgroundColor: c.washLime }]}><Text style={{ fontSize: 18 }}>{g.icon}</Text></View>}
             <View style={{ flex: 1 }}><Text style={st.name}>{g.name}</Text><Text style={st.body}>{naira(g.savedKobo)} of {naira(g.targetKobo)}</Text></View>
           </View>
-          <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }} style={st.progress}><View style={[st.progressFill, { width: `${pct}%` }]} /></View>
-          <View style={st.sectionRow}><Text style={st.body}>{naira(Math.max(0, g.targetKobo - g.savedKobo))} to go</Text><View style={st.badge}><Text style={st.badgeText}>{pct}%</Text></View></View>
+          <Bar part={g.savedKobo} total={g.targetKobo} reached={reached}/>
+          <View style={st.sectionRow}><Text style={st.body}>{naira(Math.max(0, g.targetKobo - g.savedKobo))} to go</Text><View style={st.badge}><Text style={st.badgeText}>{reached?'✓ Reached':pct+'%'}</Text></View></View>
         </View>;
       })}
       {!goals.length && <View style={[st.card, { padding: 18 }]}><Text style={st.body}>No goals yet. Create one to start planning.</Text></View>}
@@ -426,13 +507,14 @@ const chat=StyleSheet.create({
   header:{padding:16,width:'100%',maxWidth:520,alignSelf:'center',borderBottomWidth:1,borderColor:'#E1E8DF'},
   sender:{fontSize:12,color:'#28704A',fontWeight:'800'},
   copy:{fontSize:15,lineHeight:23,color:c.ink},
-  composer:{marginBottom:96,width:'92%',maxWidth:484,alignSelf:'center',paddingRight:6,minHeight:56,borderRadius:30},
+  composer:{marginBottom:8,width:'92%',maxWidth:484,alignSelf:'center',paddingRight:6,minHeight:56,borderRadius:30},
 });
 
 export function SettingsList({name,detail,items}:{name:string;detail:string;items:{icon:string;title:string;body:string;onPress:()=>void;danger?:boolean}[]}){
   const dark=useContext(Night);
   return <SafeAreaView edges={['top']} style={[st.screen,dark&&{backgroundColor:nightCanvas}]}>
     <ScrollView contentContainerStyle={st.content}>
+      <Mist/>
       <Text style={[st.pageTitle,dark&&{color:c.paper}]}>Settings</Text>
       <View style={st.card}><View style={st.profile}>
         <View style={[st.avatar,{width:56,height:56,borderRadius:28}]}><Text style={st.avatarText}>{name.slice(0,1).toUpperCase()}</Text></View>
@@ -450,19 +532,23 @@ export function SettingsList({name,detail,items}:{name:string;detail:string;item
 const TAB_ICONS:Record<string,typeof House>={Home:House,Transactions:ArrowLeftRight,Plan:Target,'Insights':Sparkles,Settings};
 export function NavigationBar({state,navigation}:BottomTabBarProps){
   const {width}=useWindowDimensions();
-  return <View accessibilityRole="tablist" style={st.nav}>
-    {state.routes.map((route,index)=>{
-      const focused=state.index===index;
-      const Icon=TAB_ICONS[route.name]??House;
-      return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={route.name} accessibilityState={{selected:focused}} style={st.navItem}
-        onPress={()=>{
-          const event=navigation.emit({type:'tabPress',target:route.key,canPreventDefault:true});
-          if(!focused&&!event.defaultPrevented)navigation.navigate(route.name);
-        }}>
-        <View style={[st.navIcon,focused&&{backgroundColor:c.lime}]}><Icon size={21} strokeWidth={focused?2.4:1.8} color={focused?c.ink:'#43594D'}/></View>
-        <Text numberOfLines={1} style={[st.navLabel,{fontSize:width<360?10:11},focused&&{color:c.ink,fontWeight:'800'}]}>{route.name==='Transactions'?'Activity':route.name}</Text>
-      </Pressable>;
-    })}
+  const {bottom}=useSafeAreaInsets();
+  const s=useStyles();
+  return <View style={{backgroundColor:s.screen.backgroundColor,paddingTop:8,paddingBottom:Math.max(12,bottom+4)}}>
+    <View accessibilityRole="tablist" style={st.nav}>
+      {state.routes.map((route,index)=>{
+        const focused=state.index===index;
+        const Icon=TAB_ICONS[route.name]??House;
+        return <Pressable key={route.key} accessibilityRole="tab" accessibilityLabel={route.name==='Transactions'?'Activity':route.name} accessibilityState={{selected:focused}} style={[st.navItem,focused&&{backgroundColor:c.lime}]}
+          onPress={()=>{
+            const event=navigation.emit({type:'tabPress',target:route.key,canPreventDefault:true});
+            if(!focused&&!event.defaultPrevented)navigation.navigate(route.name);
+          }}>
+          <View style={[st.navIcon,focused&&{backgroundColor:c.lime}]}><Icon size={21} strokeWidth={focused?2.4:1.8} color={focused?c.ink:'#43594D'}/></View>
+          <Text numberOfLines={1} style={[st.navLabel,{fontSize:width<360?10:11},focused&&{color:c.ink,fontWeight:'800'}]}>{route.name==='Transactions'?'Activity':route.name}</Text>
+        </Pressable>;
+      })}
+    </View>
   </View>;
 }
 const shadow = {
@@ -479,12 +565,12 @@ const shadow = {
 const st = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F6F8F3'
+    backgroundColor: c.paper
   },
   content: {
-    padding: 18,
-    gap: 16,
-    paddingBottom: 112,
+    padding: 16,
+    gap: 14,
+    paddingBottom: 8,
     width: '100%',
     maxWidth: 520,
     alignSelf: 'center'
@@ -495,8 +581,8 @@ const st = StyleSheet.create({
     gap: 12
   },
   avatar: {
-    width: 46,
-    height: 46,
+    width: 40,
+    height: 40,
     borderRadius: 23,
     backgroundColor: c.ink,
     alignItems: 'center',
@@ -508,12 +594,14 @@ const st = StyleSheet.create({
     fontSize: 18
   },
   name: {
+    ...font.section,
     color: c.ink,
     fontSize: 19,
     fontWeight: '700',
     letterSpacing: -0.3
   },
   body: {
+    ...font.body,
     color: c.muted,
     fontSize: 14,
     lineHeight: 20
@@ -532,133 +620,19 @@ const st = StyleSheet.create({
     color: c.ink,
     fontWeight: '700'
   },
-  toggle: {
-    flexDirection: 'row',
-    backgroundColor: '#E8EEE5',
-    borderRadius: 30,
-    padding: 4,
-    alignSelf: 'flex-start'
-  },
-  toggleItem: {
-    minHeight: 42,
-    paddingHorizontal: 12,
-    borderRadius: 26,
-    justifyContent: 'center'
-  },
-  toggleText: {
-    color: c.ink,
-    fontWeight: '700',
-    fontSize: 13
-  },
-  hlCard: {
-    backgroundColor: '#0E3B26',
-    borderRadius: 26,
-    overflow: 'hidden',
-    ...shadow
-  },
-  hlSwoosh: {
-    position: 'absolute',
-    right: -90,
-    bottom: -150,
-    width: 300,
-    height: 260,
-    borderRadius: 150,
-    backgroundColor: '#1F7A3A',
-    opacity: 0.85
-  },
-  hlSwoosh2: {
-    position: 'absolute',
-    right: -130,
-    bottom: -190,
-    width: 280,
-    height: 240,
-    borderRadius: 140,
-    backgroundColor: c.lime,
-    opacity: 0.9
-  },
-  eye: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
-    zIndex: 2,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  hlEyebrow: {
-    color: '#CFE3D3',
-    fontSize: 14,
-    fontWeight: '700'
-  },
-  hlSmall: {
-    color: '#D9E8DC',
-    fontSize: 13,
-    lineHeight: 19
-  },
-  hlBig: {
-    color: c.paper,
-    fontSize: 36,
-    fontWeight: '800',
-    letterSpacing: -1.5
-  },
-  hlPill: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(230,255,85,0.16)',
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    maxWidth: '100%'
-  },
-  hlPillText: {
-    color: c.lime,
-    fontWeight: '800',
-    fontSize: 14
-  },
-  hlBar: {
-    flexDirection: 'row',
-    height: 8,
-    borderRadius: 4,
-    overflow: 'hidden',
-    marginVertical: 4,
-    maxWidth: 260
-  },
-  hlDots: {
-    flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: 22,
-    paddingBottom: 16
-  },
-  hlDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.35)'
-  },
-  insight: {
-    ...shadow,
-    flexDirection: 'row',
-    gap: 12,
-    backgroundColor: '#EEF6E4',
-    borderRadius: 22,
-    padding: 16,
-    alignItems: 'flex-start'
-  },
-  insightIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: c.paper,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  insightTitle: {
-    color: c.ink,
-    fontWeight: '800',
-    fontSize: 14
-  },
+  toggle: {flexDirection:'row',borderRadius:30,backgroundColor:c.card,padding:4,borderColor:c.hairline,borderWidth:1},
+  toggleItem: {flex:1,minHeight:44,alignItems:'center',borderRadius:26,justifyContent:'center'},
+  toggleText: {...font.row,color:c.ink,fontWeight:'700',fontSize:13,textAlign:'center'},
+  hlCard: {backgroundColor:c.card,borderRadius:radius.hero,paddingBottom:14,overflow:'hidden',...shadow},
+  eye: {position:'absolute',right:4,top:2,zIndex:2,width:48,height:48,justifyContent:'center',alignItems:'center'},
+  hlEyebrow: {...font.eyebrow,color:c.muted},
+  hlSmall: {...font.meta,color:c.muted},
+  hlBig: {...font.headline,color:c.ink},
+  hlBar: {flexDirection:'row',height:7,borderRadius:4,overflow:'hidden'},
+  hlDots: {flexDirection:'row',justifyContent:'center',marginBottom:4},
+  hlDot: {width:7,height:6,borderRadius:4,backgroundColor:c.line},
+  shortcut: {flex:1,alignItems:'center',justifyContent:'center',padding:8,gap:4,borderRadius:16,borderWidth:1,borderColor:c.hairline,backgroundColor:c.card},
+  insight: {flexDirection:'row',gap:10,backgroundColor:c.card,borderWidth:1,borderColor:c.hairline,borderRadius:radius.card,padding:14,alignItems:'center'},
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -666,6 +640,7 @@ const st = StyleSheet.create({
     gap: 8
   },
   section: {
+    ...font.section,
     color: c.ink,
     fontSize: 19,
     fontWeight: '700',
@@ -677,54 +652,13 @@ const st = StyleSheet.create({
     textDecorationLine: 'underline',
     fontSize: 14
   },
-  card: {
-    backgroundColor: c.paper,
-    borderRadius: 22,
-    overflow: 'hidden',
-    ...shadow
-  },
-  tx: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    minHeight: 64,
-    borderBottomWidth: 1,
-    borderColor: '#EEF1EC'
-  },
-  txIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#EEF6E4',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  txTitle: {
-    color: c.ink,
-    fontSize: 15,
-    fontWeight: '700'
-  },
-  txMeta: {
-    color: c.muted,
-    fontSize: 12,
-    marginTop: 2,
-    textTransform: 'capitalize'
-  },
-  txAmount: {
-    color: c.ink,
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-    maxWidth: '40%'
-  },
-  pageTitle: {
-    color: c.ink,
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.6
-  },
+  card: {backgroundColor:c.card,borderRadius:radius.card,overflow:'hidden',borderColor:c.hairline,borderWidth:1},
+  tx: {flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:12,paddingVertical:10,minHeight:60,borderBottomWidth:1,borderColor:c.hairline},
+  txIcon: {width:40,height:40,borderRadius:20,backgroundColor:c.softPill,alignItems:'center',justifyContent:'center'},
+  txTitle: {...font.row,color:c.ink},
+  txMeta: {...font.meta,color:c.muted,marginTop:2},
+  txAmount: {...font.row,flexShrink:0,color:c.ink,fontWeight:'800',letterSpacing:-.3},
+  pageTitle: {...font.title,color:c.ink},
   search: {
     minHeight: 48,
     color: c.ink,
@@ -833,7 +767,7 @@ const st = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     padding: 16,
-    backgroundColor: '#EEF6E4'
+    backgroundColor: c.card
   },
   setting: {
     flexDirection: 'row',
@@ -849,21 +783,20 @@ const st = StyleSheet.create({
     fontSize: 14
   },
   nav: {
-    position: 'absolute',
-    bottom: 12,
     width: '94%',
     maxWidth: 490,
     alignSelf: 'center',
     flexDirection: 'row',
-    padding: 8,
+    padding: 6,
     borderRadius: 30,
-    backgroundColor: 'rgba(254,255,250,0.80)',
+    backgroundColor: c.card,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,.94)',
     boxShadow: '0 6px 26px rgba(12,35,26,.19)',
     backdropFilter: 'blur(20px) saturate(165%)'
   } as any,
   navItem: {
+    borderRadius:24,
     flex: 1,
     minHeight: 54,
     alignItems: 'center',
@@ -878,6 +811,7 @@ const st = StyleSheet.create({
     justifyContent: 'center'
   },
   navLabel: {
+    ...font.meta,
     color: c.muted,
     fontWeight: '600'
   }

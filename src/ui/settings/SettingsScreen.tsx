@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useAppSession } from '../../accounts/AppSession';
 import { PREF } from '../../settings/preferences';
 import { openAppSettings } from '../../sources/androidSmsPermission';
@@ -14,6 +14,7 @@ function AccountCard({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
   const { account, auth } = useAppSession();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed,setFailed]=useState(false);
   const guest = account.kind === 'guest';
   return <Card>
     <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
@@ -34,9 +35,10 @@ function AccountCard({ onAuth }: { onAuth: (mode: AuthMode) => void }) {
           <Button label="Sign in" variant="secondary" onPress={() => onAuth('signIn')} />
         </View>
       : <Button label="Sign out" variant="secondary" onPress={() => setConfirm(true)} />}
-    <Sheet visible={confirm} onClose={() => { if (!busy) setConfirm(false); }} title="Sign out?">
+    {failed&&<Banner tone="bad" title="Could not sign out" body="Please try again."/>}
+    <Sheet visible={confirm} dismissable={!busy} onClose={() => { if (!busy) setConfirm(false); }} title="Sign out?">
       <Text style={{ color: palette.muted, fontSize: 15, lineHeight: 22 }}>You’ll return to the guest ledger. This account’s transactions, goals and connected sources stay on this phone and come back when you sign in again.</Text>
-      <Button label="Sign out" variant="danger" busy={busy} onPress={() => { setBusy(true); void auth.signOut().catch(() => Alert.alert('Could not sign out', 'Please try again.')).finally(() => { setBusy(false); setConfirm(false); }); }} />
+      <Button label="Sign out" variant="danger" busy={busy} onPress={() => { setBusy(true); setFailed(false); void auth.signOut().catch(() => setFailed(true)).finally(() => { setBusy(false); setConfirm(false); }); }} />
       <Button label="Cancel" variant="ghost" disabled={busy} onPress={() => setConfirm(false)} />
     </Sheet>
   </Card>;
@@ -85,6 +87,9 @@ export function SettingsScreen({ stats }: { stats: LedgerStats }) {
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const [permissions, setPermissions] = useState(false);
   const [hideAmounts, setHideAmounts] = useState(true);
+  const [reset, setReset] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -129,15 +134,21 @@ export function SettingsScreen({ stats }: { stats: LedgerStats }) {
       <Divider />
       <ListRow title="Time zone" detail="Africa/Lagos" />
       <Divider />
-      <ListRow title="Reset sample data" detail="Remove sample imports from this profile. Keep personal entries and live connections." onPress={() => {
-        Alert.alert('Reset sample data?', 'Only transactions supported solely by sample imports will be deleted, including any edits to them.', [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Reset samples', style: 'destructive', onPress: () => {
-            void session.resetSamples().then(count => Alert.alert('Sample reset', count ? `Removed ${count} sample transactions.` : 'No sample-only transactions to remove.'))
-              .catch(() => Alert.alert('Could not reset samples', 'Your records were kept. Please try again.'));
-          } },
-        ]);
-      }} />
+      <ListRow title="Reset sample data" detail="Remove sample imports from this profile. Keep personal entries and live connections."
+        onPress={()=>{setResetError(false);setReset(true)}}/>
+      <Sheet visible={reset} dismissable={!resetting} title="Reset sample data?" onClose={()=>setReset(false)}>
+        <Text style={k.rowDetail}>Only transactions supported solely by sample imports will be deleted, including any edits to them.</Text>
+        {resetError&&<Banner tone="bad" title="Could not reset samples" body="Your records were kept. Please try again."/>}
+        <Button label="Reset samples" variant="danger" busy={resetting} onPress={async()=>{
+          setResetting(true);setResetError(false);
+          try{
+            const count=await session.resetSamples();
+            setNotice(count?`Removed ${count} sample transactions.`:'No sample-only transactions to remove.');
+            setReset(false);
+          }catch{setResetError(true)}finally{setResetting(false)}
+        }}/>
+        <Button label="Cancel" variant="ghost" disabled={resetting} onPress={()=>setReset(false)}/>
+      </Sheet>
       <Divider />
       <ListRow title="Backups"  detail="Not available yet. Uninstalling Spendi or clearing its storage deletes local records." />
     </View>
@@ -146,7 +157,7 @@ export function SettingsScreen({ stats }: { stats: LedgerStats }) {
     <View style={k.group}>
       <ListRow title="Replay introduction" detail="See the welcome and connection steps again." onPress={() => { void session.restartOnboarding(); }} />
       <Divider />
-      <ListRow title="Spendi never moves money" detail="No bank logins or payment access. Insights are calculated on this phone; optional AI stories share totals only." />
+      <ListRow title="Spendi never moves money" detail="No bank logins or payment access. Insights are calculated here. Optional AI uses summaries, known merchant names and recent gists. Chat also sends your messages." />
     </View>
 
     <Sheet visible={authMode !== null} onClose={() => setAuthMode(null)} title={authMode === 'signIn' ? 'Sign in' : 'Create account'}>

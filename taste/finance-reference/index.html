@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Personal finance app UX case (reference)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  :root { --canvas: #e9e7e4; --canvas-ink: #6e6b68; }
+  :root {
+    --taste-ground: #fbf9f7;
+    --taste-card: #ffffff;
+    --taste-ink: #111111;
+    --taste-ink-soft: #8b8988;
+    --taste-line: rgba(17, 17, 17, .07);
+    --taste-accent: #ee7b30;
+    --taste-glow: #f5bf97;
+    --taste-action: #0b0b0b;
+    --taste-good: #1fa376;
+    --taste-bad: #d6312b;
+    --taste-night: #1a1a1a;
+    --taste-sans: Inter, -apple-system, "Segoe UI", sans-serif;
+    --taste-radius: 16px;
+    --taste-ease: cubic-bezier(.2, .8, .2, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · Personal finance app UX case (27 screenshots, iPhone mockups)
+Source:   27 screenshots supplied in chat, 2026-12-21 · source.png is the reference: not committed, remove it before sharing
+Feels:    warm, soft and friendly; peach glow over off-white paper, black pills, pastel stat tiles, a guide character
+Rules:    - Ground #fbf9f7, cards #fff radius 16 with 1px rgba(17,17,17,.07); grouped cards stack 8 apart, sections 20
+          - Header: peach glow #f5bf97 fading to ground over the top ≈ 20% of the screen; centred logo, 36 round icon buttons
+          - Amounts 600 at 34/40, −0.02em; decimals drop to #8b8988; spent red #d6312b, received green #1fa376
+          - Orange #ee7b30 only for links, toggles, focus rings and progress; actions are black #0b0b0b pills, 48 tall
+          - Stat tiles: 135° wash from one pastel (pink, butter, mint, lilac) at 100% to white at 70%; icon 20 top left
+          - Destructive confirm: glass dialog, white at 72% with 20px blur, radius 20; Cancel grey pill beside red-text pill
+Scale:    pieces at 1:1 in points (phone 390 wide); signature phones drawn at 340 wide (0.87×)
+Swaps:    SF Pro → Inter (SF Pro is licensed to Apple platforms); the 3D mascot → a drawn bulb badge (theirs is not ours)
+Avoid:    orange buttons, hard 1px grey borders, saturated fills behind body text, flat grey placeholders for empty states
+Read by eye (≈): type sizes, radii and spacing from screenshots at ≈0.65× scale; colours picked with measure.mjs
+-->
+
+<template id="source" data-name="Source · home screen, 1512×757 screenshot" data-w="720">
+  <style>
+    :host { display: block; background: #1a1a1a; color: #e9e7e4; font: 13px/18px var(--taste-sans); }
+    figure { margin: 0; padding: 16px; }
+    img { display: block; width: 100%; height: auto; border-radius: 8px; }
+    figcaption { margin-top: 10px; color: #a19e9b; }
+  </style>
+  <figure>
+    <img src="source.png" alt="Reference: three phones showing a finance app home screen, account list and transaction history">
+    <figcaption>source.png · 1512×757 · one of 27 supplied screenshots (home, accounts, transactions). Reference only.</figcaption>
+  </figure>
+</template>
+
+<template id="palette" data-name="Palette · paper, peach glow, black action, orange accent" data-w="680">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 120px; border-radius: 12px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 20px; }
+    .keys i { display: block; height: 28px; border-radius: 8px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .role { color: var(--taste-ink-soft); font-size: 12px; }
+    h3 { margin: 24px 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:46;background:#fbf9f7"></div><div style="flex:18;background:#ffffff"></div><div style="flex:12;background:linear-gradient(180deg,#f5bf97,#fbf9f7)"></div><div style="flex:9;background:#1a1a1a"></div><div style="flex:5;background:#0b0b0b"></div><div style="flex:4;background:#8b8988"></div><div style="flex:3;background:#ee7b30"></div><div style="flex:2;background:#1fa376"></div><div style="flex:1;background:#d6312b"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#fbf9f7"></i>#fbf9f7<div class="role">ground · every light screen</div></div>
+      <div><i style="background:#fff"></i>#ffffff<div class="role">cards, sheets, fields</div></div>
+      <div><i style="background:linear-gradient(90deg,#f5bf97,#fbf9f7)"></i>#f5bf97 → ground<div class="role">header glow, top ≈ 20%</div></div>
+      <div><i style="background:#0b0b0b"></i>#0b0b0b<div class="role">primary pill, active segment</div></div>
+      <div><i style="background:#111"></i>#111111<div class="role">ink · titles, amounts</div></div>
+      <div><i style="background:#8b8988"></i>#8b8988<div class="role">ink-soft · meta, decimals</div></div>
+      <div><i style="background:#ee7b30"></i>#ee7b30<div class="role">accent · links, toggles, bars</div></div>
+      <div><i style="background:#1a1a1a"></i>#1a1a1a<div class="role">night sheet · entry, goals</div></div>
+    </div>
+    <h3>Feedback and tile washes</h3>
+    <div class="keys">
+      <div><i style="background:#1fa376"></i>#1fa376<div class="role">received, synced, reached</div></div>
+      <div><i style="background:#d6312b"></i>#d6312b<div class="role">spent, over limit, delete</div></div>
+      <div><i style="background:#e1f2ea"></i>#e1f2ea<div class="role">reached goal card</div></div>
+      <div><i style="background:#f6e4e1"></i>#f6e4e1<div class="role">overdrawn limit, sync error</div></div>
+      <div><i style="background:#fde3e3"></i>#fde3e3<div class="role">tile · count</div></div>
+      <div><i style="background:#fff1d6"></i>#fff1d6<div class="role">tile · average</div></div>
+      <div><i style="background:#eee4fb"></i>#eee4fb<div class="role">tile · top category</div></div>
+      <div><i style="background:#f7f1ea"></i>#f7f1ea<div class="role">secondary pill, hint card</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · one grotesk, four weights" data-w="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 28px; display: grid; grid-template-columns: auto 1fr; gap: 6px 28px; align-items: end; }
+    .aa { font-size: 120px; line-height: .8; letter-spacing: -0.04em; font-weight: 600; }
+    .set { font-size: 15px; line-height: 22px; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 22px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 22px; letter-spacing: -0.01em; }
+    .weights span { font-size: 12px; font-weight: 400; color: var(--taste-ink-soft); letter-spacing: 0; }
+    .name { grid-column: 1 / -1; margin-top: 14px; font-size: 13px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="weights">
+      <div style="font-weight:700">$12 480.<span style="font-size:22px;font-weight:700;color:#8b8988">50</span> <span>700 · rare, hero amounts on dark</span></div>
+      <div style="font-weight:600">Savings &amp; Goals <span>600 · titles, amounts, section heads</span></div>
+      <div style="font-weight:500">Coffee with Ama <span>500 · row titles, buttons, segments</span></div>
+      <div style="font-weight:400">Last updated 2 min ago <span>400 · body, meta, captions</span></div>
+    </div>
+    <div class="name">SF Pro (system) → Inter, open licence; tabular numbers for amounts</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · hero amount to micro caption" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 230px; align-items: baseline; gap: 24px; padding: 14px 28px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; }
+    .row:last-child { padding-bottom: 28px; }
+    .label { font-size: 12px; line-height: 16px; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+    .dec { color: var(--taste-ink-soft); }
+  </style>
+  <div class="row"><span style="font: 600 34px/40px var(--taste-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums">$8 214 330<span class="dec">.97</span></span><span class="label">hero amount · 600 · 34/40 · −0.02em</span></div>
+  <div class="row"><span style="font: 600 28px/34px var(--taste-sans); letter-spacing: -0.02em">Spending</span><span class="label">page title · 600 · 28/34 · −0.02em</span></div>
+  <div class="row"><span style="font: 600 24px/30px var(--taste-sans); letter-spacing: -0.01em">Make every week count</span><span class="label">onboarding headline · 600 · 24/30 · −0.01em</span></div>
+  <div class="row"><span style="font: 600 17px/22px var(--taste-sans)">Monthly limits</span><span class="label">section · 600 · 17/22 · 0</span></div>
+  <div class="row"><span style="font: 500 15px/20px var(--taste-sans)">Lunch at the market</span><span class="label">row title, button · 500 · 15/20 · 0</span></div>
+  <div class="row"><span style="font: 400 14px/20px var(--taste-sans); color: var(--taste-ink-soft)">Set limits and get a nudge before you pass them.</span><span class="label">body · 400 · 14/20 · 0</span></div>
+  <div class="row"><span style="font: 400 12px/16px var(--taste-sans); color: var(--taste-ink-soft)">Everyday card · 14:20</span><span class="label">meta · 400 · 12/16 · 0</span></div>
+  <div class="row"><span style="font: 400 11px/14px var(--taste-sans); color: var(--taste-ink-soft)">Number of transactions</span><span class="label">tile caption · 400 · 11/14 · 0</span></div>
+</template>
+
+<template id="signature" data-name="Signature · peach-glow home and night entry sheet" data-w="960">
+  <style>
+    :host { display: block; background: #1a1a1a; font-family: var(--taste-sans); color: var(--taste-ink); }
+    .stage { display: flex; gap: 56px; justify-content: center; padding: 48px 32px; }
+    .phone { width: 340px; height: 700px; border-radius: 54px; padding: 10px; flex: none;
+             background: linear-gradient(145deg, #d9d8d6, #8d8c8a 40%, #f2f1ef 60%, #a3a2a0);
+             box-shadow: 0 40px 80px rgb(0 0 0 / .45), inset 0 0 0 1px rgb(255 255 255 / .5); }
+    .screen { position: relative; height: 100%; border-radius: 44px; overflow: hidden; background: var(--taste-ground); }
+    .glow { position: absolute; inset: 0 0 auto; height: 170px; background: linear-gradient(180deg, #f5bf97 0%, #f9dcc6 45%, var(--taste-ground) 100%); }
+    .island { position: absolute; top: 10px; left: 50%; width: 96px; height: 28px; margin-left: -48px; border-radius: 20px; background: #000; }
+    .status { position: relative; display: flex; justify-content: space-between; padding: 14px 30px 0; font: 600 14px/20px var(--taste-sans); }
+    .bar { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 0; }
+    .icon { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .55); }
+    .icon svg { width: 16px; height: 16px; }
+    .logo { display: flex; gap: 6px; align-items: center; font: 700 16px/1 var(--taste-sans); letter-spacing: -0.02em; }
+    .logo i { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffb27a, #ee7b30 60%, #c85a17); }
+    .badge { position: absolute; top: -4px; right: -6px; background: var(--taste-accent); color: #fff; font: 600 9px/14px var(--taste-sans); padding: 0 4px; border-radius: 8px; }
+    .body { position: relative; padding: 16px 16px 0; }
+    .label { font: 400 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .hero { font: 600 32px/38px var(--taste-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .dec { color: var(--taste-ink-soft); }
+    .accounts { display: flex; gap: 8px; margin: 12px -16px 0 0; overflow: hidden; }
+    .acct { flex: none; width: 128px; padding: 10px; border-radius: 14px; background: var(--taste-card); box-shadow: 0 0 0 1px var(--taste-line), 0 2px 6px rgb(0 0 0 / .03); }
+    .acct .dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; vertical-align: middle; margin-right: 6px; }
+    .acct b { font: 500 12px/16px var(--taste-sans); }
+    .acct div { margin-top: 18px; font: 600 14px/18px var(--taste-sans); }
+    .band { margin: 14px -16px 0; padding: 12px 16px 16px; background: #141414; border-radius: 0 0 20px 20px; }
+    .pills { display: flex; gap: 8px; }
+    .pills span { flex: 1; text-align: center; padding: 10px 0; border-radius: 999px; background: #262626; color: #f2f2f2; font: 500 13px/16px var(--taste-sans); }
+    .pills span::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -2px; border-radius: 50%; background: #f2f2f2; }
+    .sheet { margin: -6px -16px 0; padding: 18px 16px; background: var(--taste-ground); border-radius: 22px 22px 0 0; }
+    .hint { display: flex; gap: 10px; padding: 12px; border-radius: 14px; border: 1.5px dashed #f0a774; background: #fbefe4; }
+    .bulb { flex: none; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffd0a8, #ee7b30 70%); display: grid; place-items: center; color: #fff; font: 700 16px/1 var(--taste-sans); }
+    .hint b { display: block; font: 600 13px/18px var(--taste-sans); color: var(--taste-accent); }
+    .hint p { margin: 2px 0 0; font: 400 12px/16px var(--taste-sans); color: #5c5a58; }
+    .limit { margin-top: 12px; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, #f6e4e1, #fff 75%); box-shadow: 0 0 0 1px var(--taste-line); }
+    .ring { width: 44px; height: 44px; border-radius: 50%; background: conic-gradient(var(--taste-bad) 0 100%); display: grid; place-items: center; }
+    .ring i { width: 34px; height: 34px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+    .ring i::after { content: ""; width: 22px; height: 22px; border-radius: 50%; background: #a855f7; }
+    .limit h4 { margin: 8px 0 0; font: 500 13px/18px var(--taste-sans); color: var(--taste-bad); }
+    .limit p { margin: 4px 0 0; font: 600 15px/20px var(--taste-sans); }
+    .limit small { font: 400 11px/14px var(--taste-sans); color: var(--taste-bad); }
+    .tabs { position: absolute; left: 12px; right: 12px; bottom: 22px; display: flex; justify-content: space-around; padding: 8px 6px; border-radius: 22px;
+            background: rgb(255 255 255 / .82); backdrop-filter: blur(16px); box-shadow: 0 0 0 1px var(--taste-line), 0 8px 24px rgb(0 0 0 / .08); }
+    .tabs span { display: grid; justify-items: center; gap: 3px; padding: 6px 12px; border-radius: 16px; font: 500 10px/12px var(--taste-sans); color: #6b6966; }
+    .tabs span::before { content: ""; width: 16px; height: 16px; border-radius: 5px; background: currentColor; opacity: .8; }
+    .tabs .on { color: var(--taste-accent); background: #fbefe4; }
+    /* night entry */
+    .night { background: #121212; color: #f2f2f2; }
+    .night .glow { height: 120px; background: linear-gradient(180deg, #f5bf97, #e9c6ad 70%, #d9b59c); }
+    .night .head { position: absolute; inset: 0 0 auto; height: 110px; border-radius: 0 0 26px 26px; overflow: hidden; }
+    .seg { position: relative; display: flex; gap: 6px; margin: 38px 14px 0; }
+    .seg span { flex: 1; text-align: center; padding: 9px 0; border-radius: 999px; background: #232323; font: 500 13px/16px var(--taste-sans); color: #d8d8d8; }
+    .seg .on { background: #fff; color: #111; }
+    .chip { display: table; margin: 14px auto 0; padding: 5px 12px; border-radius: 999px; background: #232323; font: 500 11px/14px var(--taste-sans); color: #d8d8d8; }
+    .amt { text-align: center; margin-top: 10px; font: 600 34px/40px var(--taste-sans); letter-spacing: -0.02em; color: var(--taste-accent); }
+    .amt .dec { color: #b07b55; }
+    .field { margin: 10px 14px 0; padding: 12px 14px; border-radius: 999px; background: #1d1d1d; box-shadow: inset 0 0 0 1px #2c2c2c; font: 400 13px/16px var(--taste-sans); color: #9a9a9a; }
+    .field.val { color: #f2f2f2; }
+    .field.sel::after { content: "⌄"; float: right; color: #9a9a9a; }
+    .rate { margin: 12px 14px 0; font: 500 12px/16px var(--taste-sans); color: #f2f2f2; }
+    .rate em { font-style: normal; color: #9a9a9a; }
+    .save { margin: 18px 14px 0; padding: 13px 0; text-align: center; border-radius: 999px; background: #fff; color: #111; font: 500 15px/20px var(--taste-sans); }
+    .del { margin-top: 12px; text-align: center; font: 500 14px/18px var(--taste-sans); color: #e5483f; }
+  </style>
+  <div class="stage">
+    <div class="phone" role="img" aria-label="Light home screen: peach glow header, total balance, account cards, dark action band, hint card and an overspent limit card">
+      <div class="screen">
+        <div class="glow"></div><div class="island"></div>
+        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="bar">
+          <span class="icon"><svg viewBox="0 0 16 16" fill="none" stroke="#111" stroke-width="1.6"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg></span>
+          <span class="logo"><i></i>Tally</span>
+          <span class="icon" style="position:relative"><svg viewBox="0 0 16 16" fill="none" stroke="#111" stroke-width="1.6"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3L4 11zM6.5 14h3"/></svg><b class="badge">99+</b></span>
+        </div>
+        <div class="body">
+          <div class="label">Total balance</div>
+          <div class="hero">$5 902 118<span class="dec">.42</span></div>
+          <div class="accounts">
+            <div class="acct"><span class="dot" style="background:#111"></span><b>Everyday</b><div>$18 240<span class="dec">.10</span></div></div>
+            <div class="acct"><span class="dot" style="background:#1f6b4a"></span><b>Travel card</b><div>$3 610<span class="dec">.48</span></div></div>
+            <div class="acct"><span class="dot" style="background:#e5483f"></span><b>Cash</b><div>$420<span class="dec">.00</span></div></div>
+          </div>
+          <div class="band"><div class="pills"><span>Spend</span><span>Inflow</span><span>Transfer</span></div></div>
+          <div class="sheet">
+            <div class="hint"><div class="bulb">!</div><div><b>Key insight</b><p>Most went to Eating out ($640). That's 20% above the limit you set.</p></div></div>
+            <div class="limit"><div class="ring"><i></i></div><h4>Eating out</h4><p>$640.<span class="dec">00</span> <small>/m</small></p><small>−$40.00 over</small></div>
+          </div>
+        </div>
+        <div class="tabs"><span class="on">Home</span><span>Categories</span><span>Savings</span><span>Stats</span></div>
+      </div>
+    </div>
+    <div class="phone" role="img" aria-label="Night entry sheet: peach top, Spend Inflow Transfer segments, account chip, large orange amount, pill fields and a white Save pill">
+      <div class="screen night">
+        <div class="head"><div class="glow"></div></div><div class="island"></div>
+        <div class="status" style="color:#111"><span>9:41</span><span>●●● ▮</span></div>
+        <div class="bar"><span class="icon"><svg viewBox="0 0 16 16" fill="none" stroke="#111" stroke-width="1.8"><path d="M10 3 5 8l5 5"/></svg></span><span class="logo" style="color:#111"><i></i>Tally</span><span style="width:36px"></span></div>
+        <div class="seg"><span class="on">Spend</span><span>Inflow</span><span>Transfer</span></div>
+        <div class="chip">Travel card · $3 610.48 ⌄</div>
+        <div class="amt">−$29<span class="dec">.45</span></div>
+        <div class="field">Date of transaction</div>
+        <div class="rate">Rate <em>(you can change it)</em></div>
+        <div class="field val">0.92 for 1 USD</div>
+        <div class="field val">Two pizzas for the team</div>
+        <div class="field val sel">Eating out</div>
+        <div class="field val sel">Repeat every month</div>
+        <div class="save">Save</div>
+        <div class="del">Delete</div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="buttons" data-name="Button · black pill, soft pill, danger text, every state" data-w="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .grid { display: grid; grid-template-columns: 70px repeat(4, 1fr); gap: 14px 12px; padding: 28px; align-items: center; }
+    .label { font-size: 12px; color: var(--taste-ink-soft); }
+    button { font: 500 15px/20px var(--taste-sans); border: 0; border-radius: 999px; height: 48px; padding: 0 18px; cursor: pointer; width: 100%;
+             transition: transform 160ms var(--taste-ease), background-color 160ms, opacity 160ms; }
+    .primary { color: #fff; background: radial-gradient(120% 140% at 50% 0%, #2a2a2a, var(--taste-action) 60%); }
+    .primary:hover, .primary.is-hover { background: #262626; }
+    .soft { color: var(--taste-ink); background: linear-gradient(180deg, #fff, #f7f1ea); box-shadow: inset 0 0 0 1px rgba(238,123,48,.12); }
+    .soft:hover, .soft.is-hover { background: #f3e7dc; }
+    .danger { color: var(--taste-bad); background: transparent; }
+    .danger:hover, .danger.is-hover { background: #f6e4e1; }
+    button:active, button.is-press { transform: scale(.97); }
+    button:focus-visible, button.is-focus { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    button:disabled { color: #fff; background: #bdbcba; cursor: default; }
+    .soft:disabled { color: #a7a29d; background: #f1efee; box-shadow: none; }
+    .danger:disabled { color: #d9a5a2; background: transparent; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="grid">
+    <span></span><span class="label">rest</span><span class="label">press</span><span class="label">focus</span><span class="label">disabled</span>
+    <span class="label">primary</span><button class="primary" type="button">Continue</button><button class="primary is-press" type="button">Continue</button><button class="primary is-focus" type="button">Continue</button><button class="primary" type="button" disabled>Continue</button>
+    <span class="label">soft</span><button class="soft" type="button">Later</button><button class="soft is-press" type="button">Later</button><button class="soft is-focus" type="button">Later</button><button class="soft" type="button" disabled>Later</button>
+    <span class="label">danger</span><button class="danger" type="button">Delete</button><button class="danger is-press is-hover" type="button">Delete</button><button class="danger is-focus" type="button">Delete</button><button class="danger" type="button" disabled>Delete</button>
+  </div>
+</template>
+
+<template id="segments" data-name="Segmented control · period chips and spent/received switch" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .wrap { padding: 24px 20px; display: grid; gap: 12px; }
+    .chips { display: flex; gap: 6px; }
+    .chips button, .step button, .two button { font: 500 13px/16px var(--taste-sans); border: 0; cursor: pointer; color: var(--taste-ink);
+      background: #fff; box-shadow: 0 0 0 1px var(--taste-line); border-radius: 999px; height: 36px; padding: 0 14px; transition: background-color 160ms var(--taste-ease); }
+    .chips button[aria-pressed="true"], .two button[aria-pressed="true"] { background: var(--taste-action); color: #fff; box-shadow: 0 6px 14px rgb(0 0 0 / .18); }
+    .chips .cal { width: 36px; padding: 0; }
+    .step { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 6px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px var(--taste-line); font: 500 14px/18px var(--taste-sans); }
+    .step button { width: 28px; height: 28px; padding: 0; box-shadow: none; }
+    .two { display: flex; gap: 8px; }
+    .two button { flex: 1; height: 40px; }
+    .two button::before { content: "−"; display: inline-block; width: 14px; height: 14px; margin-right: 6px; border-radius: 50%; background: #111; color: #fff; font-size: 11px; line-height: 14px; text-align: center; vertical-align: -2px; }
+    .two button[aria-pressed="true"]::before { background: #fff; color: #111; }
+    .two button.in::before { content: "+"; }
+    button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="wrap">
+    <div class="chips" role="group" aria-label="Period"><button type="button" aria-pressed="false">All time</button><button type="button" aria-pressed="true">Year</button><button type="button" aria-pressed="false">Month</button><button type="button" aria-pressed="false">Week</button><button class="cal" type="button" aria-label="Pick dates" aria-pressed="false">▦</button></div>
+    <div class="step"><button type="button" aria-label="Previous year">‹</button><span>2026</span><button type="button" aria-label="Next year">›</button></div>
+    <div class="two" role="group" aria-label="Direction"><button type="button" aria-pressed="true">Spent</button><button class="in" type="button" aria-pressed="false">Received</button></div>
+  </div>
+</template>
+<script>
+  taste.setup('segments', (root) => {
+    const groups = root.querySelectorAll('[role="group"]')
+    groups.forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || b.classList.contains('cal')) return
+      g.querySelectorAll('button').forEach(x => x.classList.contains('cal') || x.setAttribute('aria-pressed', String(x === b)))
+    }))
+  })
+</script>
+
+<template id="fields" data-name="Input · pill field with icon, rest, focus and error" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .wrap { padding: 24px 20px; display: grid; gap: 6px; }
+    label { font: 500 13px/18px var(--taste-sans); margin-top: 8px; }
+    .f { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px var(--taste-line); transition: box-shadow 160ms var(--taste-ease); }
+    .f svg { width: 14px; height: 14px; flex: none; }
+    input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 400 14px/20px var(--taste-sans); color: var(--taste-ink); }
+    input::placeholder { color: #b3b0ad; }
+    .f:focus-within { box-shadow: 0 0 0 1.5px var(--taste-accent), 0 0 0 5px rgba(238,123,48,.14); }
+    .hint { font: 400 11px/14px var(--taste-sans); color: var(--taste-ink-soft); padding-left: 4px; }
+    .err .f { box-shadow: 0 0 0 1.5px var(--taste-bad); }
+    .err .hint { color: #fff; background: var(--taste-bad); border-radius: 6px; padding: 3px 8px; justify-self: start; font-weight: 500; }
+    .locked .f { background: #f4f2f0; }
+    .locked input { color: #a7a29d; }
+    .act { font: 500 13px/1 var(--taste-sans); color: var(--taste-accent); }
+    input:focus-visible { outline: none; }
+    .f:has(input:focus-visible) { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { .f { transition: none; } }
+  </style>
+  <div class="wrap">
+    <label for="e1">Email</label>
+    <div class="f"><svg viewBox="0 0 14 14" fill="#111"><rect x="1" y="3" width="12" height="8" rx="1.5"/><path d="M1.5 3.5 7 8l5.5-4.5" stroke="#fff" fill="none"/></svg><input id="e1" placeholder="you@example.com"></div>
+    <span class="hint">We'll send a 6-digit code to this address</span>
+    <div class="err" style="display:grid;gap:6px"><label for="e2">Amount</label>
+      <div class="f"><svg viewBox="0 0 14 14" fill="#111"><circle cx="7" cy="7" r="6"/></svg><input id="e2" value="−2 854.20"></div>
+      <span class="hint">A debit account can't go below zero</span></div>
+    <div class="locked" style="display:grid;gap:6px"><label for="e3">Email on file</label>
+      <div class="f"><svg viewBox="0 0 14 14" fill="#a7a29d"><rect x="1" y="3" width="12" height="8" rx="1.5"/></svg><input id="e3" value="ama.k@example.com" readonly><span class="act">Change</span></div></div>
+  </div>
+</template>
+
+<template id="tiles" data-name="Stat tiles · pastel washes with icon and caption" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 20px; }
+    .t { min-height: 96px; padding: 12px; border-radius: 16px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 0 0 1px var(--taste-line); }
+    .t i { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; color: #fff; font: 700 11px/1 var(--taste-sans); font-style: normal; }
+    .t b { font: 600 15px/20px var(--taste-sans); font-variant-numeric: tabular-nums; }
+    .t small { display: block; font: 400 11px/14px var(--taste-sans); color: var(--taste-ink-soft); }
+    .dec { color: var(--taste-ink-soft); }
+  </style>
+  <div class="grid">
+    <div class="t" style="background:linear-gradient(135deg,#fde3e3,#fff 70%)"><i style="background:#e5483f">≡</i><div><b>3 100</b><small>Number of transactions</small></div></div>
+    <div class="t" style="background:linear-gradient(135deg,#fff1d6,#fff 70%)"><i style="background:#f2a91c">÷</i><div><b>$85.<span class="dec">20</span></b><small>Average amount</small></div></div>
+    <div class="t" style="background:linear-gradient(135deg,#e1f2ea,#fff 70%)"><i style="background:#1fa376">↓</i><div><b style="color:var(--taste-good)">$14 411.<span class="dec">54</span></b><small>Received</small></div></div>
+    <div class="t" style="background:linear-gradient(135deg,#f6e4e1,#fff 70%)"><i style="background:#d6312b">↑</i><div><b style="color:var(--taste-bad)">−$11 926.<span class="dec">00</span></b><small>Spent</small></div></div>
+    <div class="t" style="background:linear-gradient(135deg,#eee4fb,#fff 70%)"><i style="background:#9b5cf0">✈</i><div><b>Travel</b><small>$4 441.54 · top by amount</small></div></div>
+    <div class="t" style="background:linear-gradient(135deg,#fff1d6,#fff 70%)"><i style="background:#f2a91c">◆</i><div><b>Taxi</b><small>410 payments · top by count</small></div></div>
+  </div>
+</template>
+
+<template id="rows" data-name="List row · transactions by day and an unread notification" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .wrap { padding: 20px; display: grid; gap: 10px; }
+    .card { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px var(--taste-line); padding: 6px 12px; }
+    .day { display: flex; justify-content: space-between; padding: 8px 0 4px; font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .r { display: flex; align-items: center; gap: 10px; min-height: 52px; }
+    .r i { position: relative; flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 13px/1 var(--taste-sans); font-style: normal; }
+    .r i::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px; border-radius: 50%; background: #111; border: 2px solid #fff; }
+    .r div { flex: 1; min-width: 0; }
+    .r b { display: block; font: 500 14px/18px var(--taste-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .r small { font: 400 11px/14px var(--taste-sans); color: var(--taste-ink-soft); }
+    .amt { font: 600 14px/18px var(--taste-sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .dec { color: var(--taste-ink-soft); font-weight: 500; }
+    .n { padding: 12px; border-radius: 16px; background: linear-gradient(180deg, #fbefe4, #fff); box-shadow: 0 0 0 1px rgba(238,123,48,.18); display: flex; gap: 10px; }
+    .n i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #f2a91c; color: #111; display: grid; place-items: center; font: 700 13px/1 var(--taste-sans); font-style: normal; }
+    .n b { font: 500 13px/18px var(--taste-sans); color: var(--taste-accent); }
+    .n p { margin: 2px 0 0; font: 400 12px/16px var(--taste-sans); color: #5c5a58; }
+    .n time { margin-left: auto; font: 400 11px/18px var(--taste-sans); color: var(--taste-ink-soft); white-space: nowrap; }
+    .n time::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--taste-accent); vertical-align: 1px; }
+  </style>
+  <div class="wrap">
+    <div class="card">
+      <div class="day"><span>Today</span><span>−$1 450.20</span></div>
+      <div class="r"><i style="background:#e5483f">🍴</i><div><b>Two pizzas for the team</b><small>Everyday · 20:10</small></div><span class="amt">−$1 250.<span class="dec">20</span></span></div>
+      <div class="r"><i style="background:#e5483f">◆</i><div><b>Sweets</b><small>Cash · 18:02</small></div><span class="amt">−$200.<span class="dec">00</span></span></div>
+      <div class="day"><span>7 October</span><span>+$5 717.99</span></div>
+      <div class="r"><i style="background:#1fa376">↓</i><div><b>Saving for the trip</b><small>Everyday → Travel card · 07:10</small></div><span class="amt" style="color:var(--taste-good)">$5 717.<span class="dec">99</span></span></div>
+    </div>
+    <div class="n"><i>!</i><div><b>Limit approaching</b><p>$30 left in Eating out this month.</p></div><time>2h ago</time></div>
+  </div>
+</template>
+
+<template id="progress" data-name="Progress · goal bar, limit ring, reached state" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .wrap { padding: 20px; display: grid; gap: 8px; }
+    .g { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px var(--taste-line); padding: 12px 14px; }
+    .g b { font: 500 13px/18px var(--taste-sans); }
+    .bar { position: relative; height: 6px; margin: 10px 0 6px; border-radius: 999px; background: #f1ebe5; overflow: hidden; }
+    .bar i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: repeating-linear-gradient(90deg, #ee7b30 0 6px, #f19a5f 6px 8px); }
+    .meta { display: flex; justify-content: space-between; font: 400 11px/14px var(--taste-sans); color: var(--taste-ink-soft); }
+    .meta span:first-child { color: var(--taste-ink); }
+    .done { background: linear-gradient(135deg, #e1f2ea, #fff 80%); }
+    .done .bar i { background: var(--taste-good); }
+    .done .meta span:first-child { color: var(--taste-good); }
+    .tag { font: 500 10px/14px var(--taste-sans); color: #fff; background: #6fc4a6; border-radius: 6px; padding: 1px 6px; }
+    .rings { display: flex; gap: 8px; }
+    .lim { flex: 1; background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px var(--taste-line); padding: 12px; }
+    .ring { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+    .ring::after { content: ""; width: 30px; height: 30px; border-radius: 50%; background: #fff; }
+    .lim b { display: block; margin-top: 10px; font: 600 14px/18px var(--taste-sans); }
+    .lim small { font: 400 11px/14px var(--taste-sans); color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="g"><b>New car</b><div class="bar"><i style="width:69%"></i></div><div class="meta"><span>$24 111.40 (69%)</span><span>$35 000.00</span></div></div>
+    <div class="g done"><b>Safety cushion</b><div class="bar"><i style="width:100%"></i></div><div class="meta"><span>$2 500.00 (100%)</span><span class="tag">Reached</span></div></div>
+    <div class="rings">
+      <div class="lim"><div class="ring" style="background:conic-gradient(#e5483f 0 82%, #f6e4e1 0)"></div><b>$410.74<small>/m</small></b><small>$89.26 left</small></div>
+      <div class="lim"><div class="ring" style="background:conic-gradient(#f2a91c 0 51%, #fff1d6 0)"></div><b>$202.07<small>/w</small></b><small>$197.93 left</small></div>
+    </div>
+  </div>
+</template>
+
+<template id="toggles" data-name="Toggle · settings rows with orange switches" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .card { margin: 20px; background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px var(--taste-line); padding: 4px 14px; }
+    label { display: flex; align-items: center; gap: 12px; min-height: 56px; cursor: pointer; border-top: 1px solid var(--taste-line); }
+    label:first-child { border-top: 0; }
+    label div { flex: 1; }
+    b { display: block; font: 500 13px/18px var(--taste-sans); }
+    small { font: 400 11px/14px var(--taste-sans); color: var(--taste-ink-soft); }
+    input { appearance: none; flex: none; width: 40px; height: 24px; margin: 0; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--taste-accent); position: relative; cursor: pointer; transition: background-color 180ms var(--taste-ease); }
+    input::after { content: ""; position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 50%; background: #f0a774; transition: transform 180ms var(--taste-ease), background-color 180ms; }
+    input:checked { background: var(--taste-accent); }
+    input:checked::after { transform: translateX(16px); background: #fff; }
+    input:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 3px; }
+    input:disabled { opacity: .45; }
+    @media (prefers-reduced-motion: reduce) { input, input::after { transition: none; } }
+  </style>
+  <div class="card">
+    <label><div><b>Limit reached</b><small>Warn at 80% and 100% of a category limit</small></div><input type="checkbox" checked></label>
+    <label><div><b>Upcoming subscriptions</b><small>Remind me 3 days before a regular charge</small></div><input type="checkbox" checked></label>
+    <label><div><b>Month-end forecast</b><small>Weekly note with the expected balance</small></div><input type="checkbox"></label>
+    <label><div><b>Secure login</b><small>Needs a PIN first</small></div><input type="checkbox" disabled></label>
+  </div>
+</template>
+
+<template id="dialog" data-name="Dialog · frosted destructive confirm over a dimmed form" data-w="420" data-h="300">
+  <style>
+    :host { display: block; height: 100%; position: relative; overflow: hidden; font-family: var(--taste-sans); color: var(--taste-ink);
+            background: linear-gradient(180deg, #f5bf97 0, #fbf9f7 90px); }
+    .form { padding: 24px 20px; display: grid; gap: 10px; filter: saturate(.7); }
+    .form div { height: 40px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px var(--taste-line); padding: 0 14px; display: flex; align-items: center; font: 400 13px/1 var(--taste-sans); color: #5c5a58; }
+    .dim { position: absolute; inset: 0; background: rgb(60 55 50 / .28); }
+    .d { position: absolute; left: 50%; top: 50%; width: 270px; transform: translate(-50%, -50%); padding: 16px; border-radius: 20px;
+         background: rgb(255 255 255 / .72); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 20px 50px rgb(0 0 0 / .18), inset 0 0 0 1px rgb(255 255 255 / .7); }
+    .d h4 { margin: 0; font: 600 15px/20px var(--taste-sans); }
+    .d p { margin: 6px 0 14px; font: 400 13px/18px var(--taste-sans); color: #3d3b39; }
+    .btns { display: flex; gap: 8px; }
+    button { flex: 1; height: 40px; border: 0; border-radius: 999px; font: 500 14px/1 var(--taste-sans); cursor: pointer; background: rgb(120 116 112 / .16); color: var(--taste-ink); }
+    button.red { color: var(--taste-bad); }
+    button:hover { background: rgb(120 116 112 / .24); }
+    button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+  </style>
+  <div class="form"><div>Eating out</div><div>Food &amp; drink ⌄</div><div>Show category</div><div>Limit $500 / month</div></div>
+  <div class="dim"></div>
+  <div class="d" role="alertdialog" aria-labelledby="dt"><h4 id="dt">Delete this category?</h4><p>Its payments will move to "Other". This can't be undone.</p>
+    <div class="btns"><button type="button">Cancel</button><button class="red" type="button">Delete</button></div></div>
+</template>
+
+<template id="application" data-name="Application · import summary card after a statement upload" data-w="420">
+  <style>
+    :host { display: block; background: linear-gradient(180deg, #f5bf97 0, #fbf9f7 140px); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .wrap { padding: 28px 20px; display: grid; gap: 12px; }
+    .card { border-radius: 20px; padding: 16px; background: linear-gradient(160deg, #e1f2ea, rgb(255 255 255 / .9) 55%); box-shadow: 0 0 0 1px var(--taste-line), 0 12px 30px rgb(0 0 0 / .06); }
+    h3 { margin: 0 0 12px; font: 600 17px/22px var(--taste-sans); }
+    h3 em { font-style: normal; color: var(--taste-accent); }
+    .src { display: flex; gap: 10px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--taste-line); }
+    .src i { width: 36px; height: 36px; border-radius: 50%; background: #1a1a1a; color: #fff; display: grid; place-items: center; font: 600 10px/1 var(--taste-sans); font-style: normal; }
+    .src b { display: block; font: 500 14px/18px var(--taste-sans); }
+    .src small { font: 400 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .kv { display: flex; justify-content: space-between; align-items: center; min-height: 40px; border-bottom: 1px solid var(--taste-line); font: 400 13px/18px var(--taste-sans); }
+    .kv span:last-child { color: #5c5a58; }
+    .pill { font: 500 11px/16px var(--taste-sans); color: #fff; background: var(--taste-good); border-radius: 6px; padding: 1px 7px; }
+    .note { display: flex; gap: 8px; margin-top: 12px; font: 400 12px/16px var(--taste-sans); color: #3d3b39; }
+    .note i { flex: none; width: 16px; height: 16px; border-radius: 50%; background: #111; color: #fff; display: grid; place-items: center; font: 700 10px/1 var(--taste-sans); font-style: normal; }
+    button { height: 48px; border: 0; border-radius: 999px; font: 500 15px/1 var(--taste-sans); cursor: pointer; }
+    .p { background: var(--taste-action); color: #fff; }
+    .s { background: linear-gradient(180deg, #fff, #f7f1ea); color: var(--taste-ink); box-shadow: inset 0 0 0 1px rgba(238,123,48,.12); }
+    button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+  </style>
+  <div class="wrap">
+    <div class="card">
+      <h3><em>Statement</em> imported</h3>
+      <div class="src"><i>PDF</i><div><b>March statement</b><small>Everyday card · 42 pages</small></div></div>
+      <div class="kv"><span>New records</span><span class="pill">318 added</span></div>
+      <div class="kv"><span>Already saved</span><span>27 skipped</span></div>
+      <div class="kv"><span>Covers</span><span>1 Mar – 31 Mar 2026</span></div>
+      <div class="note"><i>i</i><span>14 payments have no description. Label them now or later in Activity.</span></div>
+    </div>
+    <button class="p" type="button">Review 14 payments</button>
+    <button class="s" type="button">Done</button>
+  </div>
+</template>
+</body>
+</html>

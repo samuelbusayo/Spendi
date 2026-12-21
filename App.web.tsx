@@ -1,12 +1,15 @@
-// Web design preview: in-memory mock data only. No database, auth or source services.
-import '@fontsource-variable/manrope/index.css';
+// Web entry. Two targets share this file:
+// - Design preview (default, `npm run web`): in-memory mock data only. No database, auth or source services.
+// - Installable web app (EXPO_PUBLIC_SPENDI_TARGET=pwa, `npm run web:build`): the real app with browser storage. See src/web.
 import './preview.css';
+import SpendiWeb from './src/web/SpendiWeb';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {Onboarding,type Details} from './src/ui/onboarding/Onboarding';
 import {bankLabel} from './src/capture/registeredBanks';
-import { LedgerContext } from './src/ui/LedgerContext';
+import { ManualEntry } from './src/ui/ManualEntry';
+import { LedgerContext, type EntryMode } from './src/ui/LedgerContext';
 import { Dashboard } from './src/ui/Dashboard';
 import { defaults, useJourney, cash } from './src/ui/Journey';
 import { Splash } from './src/ui/Splash';
@@ -49,13 +52,14 @@ function PreviewStatement({onImport,imported}:{onImport:()=>void;imported:boolea
 function PreviewSecurity(){
  const [enabled,set]=useState(false);
  const styles=useStyles();
- return <View style={styles.card}><Text style={styles.heading}>Protect your ledger</Text>
- <Text style={styles.body}>Simulated controls only. On Android, set a six-digit PIN before enabling biometric unlock.</Text>
+ return <><View style={styles.card}><Text style={styles.heading}>Biometric unlock</Text>
+ <Text style={styles.body}>Simulated controls only. On Android, set a six-digit PIN before enabling biometric unlock.</Text></View>
+ <View style={[styles.card,{marginTop:'auto'}]}>
  <Toggle label="Biometric unlock · demo" detail={enabled?'Enabled in preview only':'Use your fingerprint to open Spendi'} value={enabled} onChange={set}/>
- </View>
+ </View></>
 }
 
-export default function PreviewApp() {
+function PreviewApp() {
   const { height } = useWindowDimensions();
   const [stage, setStage] = useState<'splash' | 'auth' | 'app'>('splash');
   const [accounts,setAccounts]=useState(sampleAccounts);
@@ -65,21 +69,22 @@ export default function PreviewApp() {
   const [agreed,agree]=useState(false);
   const [revision,reset]=useState(0);
   const [rows, setRows] = useState(sample);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<EntryMode | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [description, setDescription] = useState('');
-  const [value, setValue] = useState('');
   const bg = stage === 'splash' ? '#07140E' : colors.paper;
 
   return <SafeAreaProvider style={{ height, flex: 1, minHeight: 0, overflow: 'hidden' }}>
     <SafeAreaView style={{ flex: 1, minHeight: 0, backgroundColor: bg }}>
       {stage === 'splash' && <Splash onDone={() => setStage('auth')} />}
-      {stage === 'auth' && <Onboarding preview connect={async(person,entries)=>{
+      {stage === 'auth' && <Onboarding preview onGuest={()=>{
+        setAccounts(sampleAccounts);setRows(sample());setDetails({first:'Guest',last:'',phone:'',referral:''});
+        connect(false);agree(false);showSetup(false);setStage('app');
+      }} connect={async(person,entries)=>{
         const banks=entries.map((e,i)=>({id:'demo-bank-'+i,name:bankLabel(e),currency:'NGN'}));
         const seeded=sample().map((row,i)=>({...row,accountId:banks[i%banks.length]!.id,accountName:banks[i%banks.length]!.name}));
         setAccounts(banks);setRows(seeded);setDetails(person);connect(true);agree(true);showSetup(true);setStage('app');
       }}/>}
-      {stage === 'app' && <LedgerContext.Provider value={{ session: null as unknown as LocalSession, rows, accounts, refresh: async () => {}, refreshing: false, error: null, add: () => setAdding(true) }}>
+      {stage === 'app' && <LedgerContext.Provider value={{ session: null as unknown as LocalSession, rows, accounts, refresh: async () => {}, refreshing: false, error: null, add: (mode="out") => setAdding(mode) }}>
         <Dashboard key={revision} identity="Sample profile" initial={{...defaults,...details}}
           setup={setup?()=>showSetup(false):undefined} exit={()=>{showSetup(true);setStage('auth')}}
           reset={()=>{setRows(sample().map((row,i)=>({...row,accountId:accounts[i%accounts.length]!.id,accountName:accounts[i%accounts.length]!.name})));reset(x=>x+1);setNotice('Sample data restored.')}}
@@ -89,23 +94,28 @@ export default function PreviewApp() {
           <Button disabled={!connected&&!agreed} label={connected?'Disconnect demo':'Simulate Google consent'} onPress={()=>{connect(!connected);agree(false)}}/></View>}
           security={<PreviewSecurity/>}
           statement={<PreviewStatement imported={rows.some(r=>r.id==='statement-sample')} onImport={()=>setRows(old=>[{...sample()[1]!,accountId:accounts[0]!.id,accountName:accounts[0]!.name,id:'statement-sample',narration:'Market groceries',amountKobo:830000},...old])}/>}
-          createAccount={async entry=>setAccounts(old=>[...old,{name:bankLabel(entry),currency:'NGN',id:'sample-'+Date.now()}])}/>
+          createAccount={async entry=>setAccounts(old=>[...old,{name:bankLabel(entry),currency:'NGN',id:'sample-'+Date.now()}])}>
+          {adding && <ManualEntry initialMode={adding} accounts={accounts} onClose={()=>setAdding(null)} preview={draft=>{
+            const account = accounts.find(a=>a.id===draft.accountId) ?? {
+              id:'sample-'+Date.now(), name:draft.accountName, currency:draft.currency,
+            };
+            if (!draft.accountId) setAccounts(old=>[...old,account]);
+            const row: TransactionRecord = {
+              ...draft, id:'demo-'+Date.now(), accountId:account.id, accountName:account.name, status:'posted',
+              userEdited:0, classifiedBy:null, deferredUntil:null,
+              needsReview:!draft.narration || !draft.purpose || (draft.purpose==='expense'&&!draft.category) ? 1 : 0,
+            };
+            setRows(old=>[row,...old].sort((a,b)=>b.date.localeCompare(a.date)));
+          }}/>}
+        </Dashboard>
       </LedgerContext.Provider>}
 
       {notice && <Pressable accessibilityRole="alert" onPress={() => setNotice(null)} style={{ position: 'absolute', left: 16, right: 16, bottom: 92, backgroundColor: colors.ink, borderRadius: 18, padding: 16 }}>
         <Text style={{ color: colors.paper, fontSize: 14 }}>{notice}  <Text style={{ color: colors.lime, fontWeight: '800' }}>OK</Text></Text>
       </Pressable>}
 
-      <Modal visible={adding} animationType="slide" onRequestClose={() => setAdding(false)}><SafeAreaView style={s.screen}><ScrollView contentContainerStyle={s.content}>
-        <Text style={s.title}>Add a sample expense</Text>
-        <Text style={s.label}>Description</Text><TextInput accessibilityLabel="Description" style={s.input} value={description} onChangeText={setDescription} />
-        <Text style={s.label}>Amount in naira</Text><TextInput accessibilityLabel="Amount in naira" style={s.input} keyboardType="decimal-pad" value={value} onChangeText={setValue} />
-        <Button label="Add sample" disabled={!description.trim() || !Number.isFinite(Number(value)) || Number(value) <= 0} onPress={() => {
-          setRows(old => [{ ...sample()[1]!, accountId:accounts[0]!.id,accountName:accounts[0]!.name,id: 'demo-' + Date.now(), date: lagosDate(), narration: description.trim(), category: null, needsReview: 1, amountKobo: Math.round(Number(value) * 100) }, ...old]);
-          setAdding(false); setDescription(''); setValue('');
-        }} />
-        <Button label="Cancel" variant="ghost" onPress={() => setAdding(false)} />
-      </ScrollView></SafeAreaView></Modal>
     </SafeAreaView>
   </SafeAreaProvider>;
 }
+
+export default process.env.EXPO_PUBLIC_SPENDI_TARGET === 'pwa' ? SpendiWeb : PreviewApp;

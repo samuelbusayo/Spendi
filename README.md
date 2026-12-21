@@ -8,6 +8,8 @@
 
 Built by GitHub Actions; see [docs/RELEASE.md](docs/RELEASE.md).
 
+**iPhone, iPad and desktop:** Spendi also runs as an installable web app (PWA). Build with `npm run web:build`; see [docs/WEB.md](docs/WEB.md).
+
 
 An Android-first, offline Expo / React Native / TypeScript app. A1 and A2 provide the navigation shell and local ledger. No sample financial records are seeded.
 

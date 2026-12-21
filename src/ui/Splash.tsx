@@ -13,7 +13,7 @@ export function LogoMark({ size = 56, color = colors.lime }: { size?: number; co
 export function Wordmark({ size = 56, color = colors.paper, mark = colors.lime }: { size?: number; color?: string; mark?: string }) {
   return <View accessible accessibilityLabel="Spendi" style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.28 }}>
     <LogoMark size={size} color={mark} />
-    <Text style={{ color, fontSize: size * 0.95, fontWeight: '700', letterSpacing: -size * 0.04 }}>spendi</Text>
+    <Text style={{ fontFamily:'Manrope', color, fontSize: size * 0.95, fontWeight: '700', letterSpacing: -size * 0.04 }}>spendi</Text>
   </View>;
 }
 
@@ -63,7 +63,7 @@ const sp = StyleSheet.create({
   arc: { position: 'absolute', width: 760, height: 760, borderRadius: 380, borderWidth: 2, borderColor: colors.lime, opacity: 0.7 },
   glow: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: '#3E5A10', opacity: 0.35 },
   center: { paddingHorizontal: 32, alignItems: 'center' },
-  line: { color: colors.paper, fontSize: 17, fontWeight: '600', lineHeight: 25, textAlign: 'center' },
+  line: { fontFamily:'Manrope', color: colors.paper, fontSize: 17, fontWeight: '600', lineHeight: 25, textAlign: 'center' },
   dots: { position: 'absolute', bottom: 48, alignSelf: 'center', flexDirection: 'row', gap: 8 },
   dot: { width: 22, height: 5, borderRadius: 3, backgroundColor: '#2F4A3B' },
   active: { width: 28, backgroundColor: colors.lime },

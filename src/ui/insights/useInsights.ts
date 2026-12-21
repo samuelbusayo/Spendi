@@ -20,7 +20,7 @@ export function useInsights(scope: InsightScope) {
   const { profile } = useJourney();
   const tone = profile.gistTone;
   const config = useMemo(defaultConfig, []);
-  const aiAvailable = !!usableEndpoint(config.endpoint);
+  const aiAvailable = !!session && !!usableEndpoint(config.endpoint);
   const network = useNetworkState();
   const online = network.isConnected === true && network.isInternetReachable !== false;
   const useAi = aiAvailable && profile.aiStories && online;

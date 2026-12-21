@@ -11,3 +11,5 @@ Design for small Android phones first. Use bold, tightly spaced amounts, soft hi
 - Use existing ledger and account interfaces. Keep UI tasks out of storage, auth logic and financial engines. Check empty, long amount, offline and error states. Run npm run check.
 
 - Local web design preview uses App.web.tsx with in-memory mock data. Do not connect database, authentication or source services for this preview. Sign-in actions are simulated and sample changes reset on reload.
+- The installable web app (PWA for iPhone, iPad and desktop) is the EXPO_PUBLIC_SPENDI_TARGET=pwa build of App.web.tsx: the real app from src/root/SpendiApp.tsx plus src/web. Build with npm run web:build, test with npm run web:serve. See docs/WEB.md. Keep Android-only features (Google sign-in, Gmail capture, notifications, biometrics, widget) visibly unavailable on web, never simulated.
+- Browser support for the PWA: iOS/iPadOS 16.4+ Safari and current Chrome, Edge and Firefox. Use the modern-web-guidance skill for web platform work.

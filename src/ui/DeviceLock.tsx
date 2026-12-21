@@ -1,5 +1,5 @@
 import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
-import {AppState,Modal,Text,View} from 'react-native';
+import {AppState,Modal,Platform,Text,View} from 'react-native';
 import * as Local from 'expo-local-authentication';
 import {getRandomBytes} from 'expo-crypto';
 import {hashPassword,verifyPassword,type StoredCredential} from '../accounts/password';
@@ -9,6 +9,8 @@ import {Button} from './kit';
 import {useStyles} from './theme';
 
 type Lock={pin:StoredCredential;bio:boolean};
+/** Browsers have no fingerprint or face unlock for Spendi; the web build offers the PIN only. */
+const biometrics=Platform.OS!=='web';
 const key='spendi.device.lock';
 const Context=createContext<{lock:Lock|null;update:(value:Lock|null)=>Promise<void>}|null>(null);
 async function authenticate(){
@@ -45,7 +47,7 @@ export function DeviceLock({children}:{children:ReactNode}){
    if(!await verifyPassword(pin,lock.pin))throw new Error('Incorrect PIN.');
    type('');allow(true);block(false);
  })}/>
- {lock.bio&&<Button label="Use biometrics" variant="secondary" disabled={action.busy} onPress={()=>action.run(async()=>{await authenticate();allow(true);block(false)})}/>}</Page></Modal>}</Context.Provider>
+ {lock.bio&&biometrics&&<Button label="Use biometrics" variant="secondary" disabled={action.busy} onPress={()=>action.run(async()=>{await authenticate();allow(true);block(false)})}/>}</Page></Modal>}</Context.Provider>
 }
 export function Security(){
  const s=useStyles();
@@ -65,12 +67,13 @@ export function Security(){
    }
    a('');b('');d('');show('App lock settings saved.');
  }
- return <View style={s.card}><Text style={s.heading}>{lock?'App lock on':'Enable biometric unlock?'}</Text>
- <Text style={s.body}>Set a backup PIN first, or skip this step. The lock applies to all profiles when Spendi opens or returns from the background. Keep your PIN safe. Account recovery cannot reset it.</Text>
+ return <><View style={s.card}><Text style={s.heading}>{lock?'App lock on':biometrics?'Enable biometric unlock?':'Lock Spendi with a PIN?'}</Text>
+ <Text style={s.body}>{biometrics?'Set a backup PIN first, or skip this step.':'Set a six-digit PIN, or skip this step.'} The lock applies to all profiles when Spendi opens or returns from the background. Keep your PIN safe. Account recovery cannot reset it.</Text></View>
+ <View style={[s.card,{marginTop:'auto'}]}>
  {lock&&<Field label="Current PIN" secret numeric value={current} onChange={a}/>}
- {lock&&<Button label={lock.bio?'Disable biometrics':'Enable biometrics'} disabled={action.busy} onPress={()=>action.run(()=>change('bio'))}/>}
+ {lock&&biometrics&&<Button label={lock.bio?'Disable biometrics':'Enable biometrics'} disabled={action.busy} onPress={()=>action.run(()=>change('bio'))}/>}
  <Field label="New six-digit PIN" secret numeric value={pin} onChange={b}/><Field label="Confirm PIN" secret numeric value={repeat} onChange={d}/>
  {action.error}{!!message&&<Text style={s.body}>{message}</Text>}
  <Button label={lock?'Change PIN':'Set PIN'} busy={action.busy} onPress={()=>action.run(()=>change('pin'))}/>
- {lock&&<Button variant="ghost" label="Turn off app lock" disabled={action.busy} onPress={()=>action.run(()=>change('off'))}/>}</View>
+ {lock&&<Button variant="ghost" label="Turn off app lock" disabled={action.busy} onPress={()=>action.run(()=>change('off'))}/>}</View></>
 }

@@ -4,7 +4,8 @@ import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, Sc
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MessageCircleMore from 'lucide-react-native/icons/message-circle-more';
 import SendHorizontal from 'lucide-react-native/icons/send-horizontal';
-import Sparkles from 'lucide-react-native/icons/sparkles';
+import {ObjectIcon} from '../Visuals';
+import {useLedgerData} from '../LedgerContext';
 import X from 'lucide-react-native/icons/x';
 import { defaultConfig, fetchReply, usableEndpoint } from '../../insights/client';
 import { useJourney } from '../Journey';
@@ -20,15 +21,14 @@ const STARTERS: Record<GistTone, string[]> = {
   english: ['Break down my spending', 'Why is my top category so high?', 'Compare with before', 'Which day do I spend most?', 'How can I save more?'],
 };
 
-export function GistChatButton(props: Props) {
-  const [open, setOpen] = useState(false);
+export function GistChatButton({open,setOpen,floating,...props}: Props & {open:boolean;setOpen:(v:boolean)=>void;floating:boolean}) {
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel="Ask Spendi about your insights" onPress={() => setOpen(true)}
-      style={({ pressed }) => [{ position: 'absolute', right: 18, bottom: 104, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingLeft: 16, paddingRight: 20,
+    {floating && <Pressable accessibilityRole="button" accessibilityLabel="Ask Spendi about your insights" onPress={() => setOpen(true)}
+      style={({ pressed }) => [{ position: 'absolute', right: 18, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingLeft: 16, paddingRight: 20,
         borderRadius: 28, backgroundColor: c.ink, borderWidth: 2, borderColor: c.lime, boxShadow: '0 8px 24px rgba(12,35,26,.28)', elevation: 6 } as object, pressed && { opacity: 0.9 }]}>
       <MessageCircleMore size={22} color={c.lime} strokeWidth={2.2} />
       <Text style={{ color: c.paper, fontWeight: '800', fontSize: 15 }}>Ask Spendi</Text>
-    </Pressable>
+    </Pressable>}
     {open && <GistChat {...props} close={() => setOpen(false)} />}
   </>;
 }
@@ -38,7 +38,7 @@ function GistChat({ facts, story, history, tone, useAi, close }: Props & { close
   const { save, profile } = useJourney();
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const canUseAi = !!usableEndpoint(config.endpoint);
+  const canUseAi = !!useLedgerData().session && !!usableEndpoint(config.endpoint);
   const greeting = tone === 'pidgin'
     ? `${story.headline}. Wetin you wan make I explain? Ask me anything about ${facts.period.label}.`
     : `${story.headline}. What would you like explained? Ask me anything about ${facts.period.label}.`;
@@ -65,10 +65,10 @@ function GistChat({ facts, story, history, tone, useAi, close }: Props & { close
   }
 
   return <Modal visible animationType="slide" onRequestClose={close}>
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#F6F8F3' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.paper }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderColor: c.line, backgroundColor: c.paper }}>
-          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' }}><Sparkles size={20} color={c.lime} /></View>
+          <ObjectIcon name="gist"/>
           <View style={{ flex: 1 }}>
             <Text accessibilityRole="header" style={{ color: c.ink, fontWeight: '800', fontSize: 18 }}>Spendi Gist</Text>
             <Text style={{ color: c.muted, fontSize: 12.5 }}>{useAi ? 'AI online' : profile.aiStories && canUseAi ? 'Offline · AI resumes when connected' : 'Offline answers'} · {facts.period.label}</Text>
@@ -121,6 +121,6 @@ function Bubble({ message }: { message: Message }) {
       paddingHorizontal: 16, paddingVertical: 12, borderWidth: mine ? 0 : 1, borderColor: c.line }}>
       <Text selectable style={{ color: mine ? c.paper : c.ink, fontSize: 15.5, lineHeight: 22 }}>{message.text}</Text>
     </View>
-    {message.source === 'offline' && <Text style={{ color: c.muted, fontSize: 11.5, marginLeft: 6 }}>Offline answer</Text>}
+    {message.source && <Text style={{ color: c.muted, fontSize: 11.5, marginLeft: 6 }}>{message.source==='ai'?'AI answer':'Offline answer'}</Text>}
   </View>;
 }

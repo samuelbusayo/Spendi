@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Spendi",
+  "short_name": "Spendi",
+  "description": "See what you earned and spent in naira, review payments and plan your month. Your ledger stays on this device.",
+  "lang": "en-NG",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07140E",
+  "theme_color": "#FEFDFC",
+  "categories": ["finance", "productivity"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

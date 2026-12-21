@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Text,View} from 'react-native';
+import {Platform,Text,View} from 'react-native';
 import * as Picker from 'expo-document-picker';
 import {File,Paths} from 'expo-file-system';
 import type {ImportPreview} from '../import/types';
@@ -25,11 +25,23 @@ export function Statement(){
    if(response.canceled)return;
    const asset=response.assets[0];
    if(!asset)return;
+   const pdf=/\.pdf$/i.test(asset.name),known=/\.(pdf|csv)$/i.test(asset.name);
+   // Web: the browser hands over the chosen file directly; nothing is copied or uploaded.
+   if(Platform.OS==='web'){
+     const blob=asset.file;
+     if(!known)throw new Error('Export the spreadsheet as CSV first.');
+     if(!blob)throw new Error('Could not read this file. Choose it again.');
+     if(blob.size>12*1024*1024)throw new Error('Choose a file smaller than 12 MB.');
+     const input=pdf?{kind:'pdf' as const,bytes:new Uint8Array(await blob.arrayBuffer())}:{kind:'csv' as const,text:await blob.text()};
+     show(await session.importer.preview(session.profileId,input));
+     confirm(false);omit([]);set('');
+     return;
+   }
    const file=new File(asset.uri);
    try{
      if(file.size>12*1024*1024)throw new Error('Choose a file smaller than 12 MB.');
-     if(!/\.(pdf|csv)$/i.test(asset.name))throw new Error('Export the spreadsheet as CSV first.');
-     const input=/\.pdf$/i.test(asset.name)?{kind:'pdf' as const,bytes:await file.bytes()}:{kind:'csv' as const,text:await file.text()};
+     if(!known)throw new Error('Export the spreadsheet as CSV first.');
+     const input=pdf?{kind:'pdf' as const,bytes:await file.bytes()}:{kind:'csv' as const,text:await file.text()};
      show(await session.importer.preview(session.profileId,input));
      confirm(false);omit([]);set('');
    }finally{if(asset.uri.startsWith(Paths.cache.uri)&&file.exists)file.delete()}

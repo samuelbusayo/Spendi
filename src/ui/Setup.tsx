@@ -28,23 +28,31 @@ export function Setup({finish,security,notifications}:{finish:()=>void;security:
  const titles={alerts:'See where your money goes',security:'Protect your ledger',summary:'Where your money went'};
  const progress={alerts:5,security:6,summary:7};
  const {month}=useStats();
- const {refreshing,error}=useLedgerData();
+ const {refreshing,error,session}=useLedgerData();
+ // Real ledger without device alerts: the web build. Gmail and notifications are Android-only there.
+ const manualOnly=!!session&&!notifications;
  let offset=0;
- return <Page onboarding key={step} title={titles[step]} back={step==='summary'?()=>go('security'):undefined}>
+ const actions=step==='alerts'?<>
+   {!manualOnly&&<Toggle label="Notify me about new activity" detail={notifications?'Optional. Android may ask for permission.':'Simulated in this preview.'} value={notify} disabled={asking} onChange={choose}/>}
+   <Button label="Continue" busy={asking} onPress={async()=>{
+     wait(true);
+     if(notify&&notifications)await notifications().catch(()=>false);
+     wait(false);
+     go('security');
+   }}/>
+ </>:step==='security'
+   ? <Button label="Continue to summary" onPress={()=>go('summary')}/>
+   : <Button label="Go to my dashboard" onPress={finish}/>;
+ return <Page onboarding actions={actions} key={step} title={titles[step]} back={step==='summary'?()=>go('security'):undefined}>
  <Bar part={progress[step]} total={7}/>
  {step==='alerts'&&<>
  <View style={{alignSelf:'center',backgroundColor:c.ink,padding:20,borderRadius:26}}><LogoMark size={48}/></View>
- <View style={s.card}><Text style={s.heading}>{notifications?'Gmail connected':'Gmail connected · preview'}</Text>
- <Text style={s.body}>Spendi groups bank alerts by category so you can compare your spending across weeks and months.</Text></View>
- <Toggle label="Notify me about new activity" detail={notifications?'Optional. Android may ask for permission.':'Simulated in this preview.'} value={notify} disabled={asking} onChange={choose}/>
- <Button label="Continue" busy={asking} onPress={async()=>{
-   wait(true);
-   if(notify&&notifications)await notifications().catch(()=>false);
-   wait(false);
-   go('security');
- }}/>
+ {manualOnly?<View style={s.card}><Text style={s.heading}>Your ledger is ready</Text>
+ <Text style={s.body}>Add payments with + on Home or import a bank statement. Spendi groups them by category so you can compare your spending across weeks and months.</Text></View>
+ :<View style={s.card}><Text style={s.heading}>{notifications?'Gmail connected':'Gmail connected · preview'}</Text>
+ <Text style={s.body}>Spendi groups bank alerts by category so you can compare your spending across weeks and months.</Text></View>}
  </>}
- {step==='security'&&<>{security}<Button label="Continue to summary" onPress={()=>go('summary')}/></>}
+ {step==='security'&&security}
  {step==='summary'&&<>{refreshing?<Text style={s.body}>Finding your transactions…</Text>:error?<Text style={s.error}>{error}</Text>:month.spentKobo?<View style={s.card}>
  <View style={{alignSelf:'center'}}><Svg width={180} height={180} viewBox="0 0 120 120">{month.categories.map((item,i)=>{
  const share=100*item.spentKobo/month.spentKobo;
@@ -53,6 +61,6 @@ export function Setup({finish,security,notifications}:{finish:()=>void;security:
  })}</Svg></View>
  <Text style={s.title}>{cash(month.spentKobo)}</Text><Text style={s.body}>Spent this month</Text>
  {month.categories.map(x=><Text style={s.label} key={x.category}>{x.category} · {Math.round(100*x.spentKobo/month.spentKobo)}% · {cash(x.spentKobo)}</Text>)}</View>:<Text style={s.body}>No spending recorded this month. Add a transaction from Home when you’re ready.</Text>}
- <Button label="Go to my dashboard" onPress={finish}/></>}
+ </>}
  </Page>
 }

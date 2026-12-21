@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Spendi · 3D icons and AI Insights</title>
+<style>
+  @font-face { font-family: "Manrope"; font-weight: 200 800; font-display: swap;
+    src: url("../../public/files/manrope-latin-wght-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Manrope"; font-weight: 200 800; font-display: swap; unicode-range: U+0100-024F, U+20A6;
+    src: url("../../public/files/manrope-latin-ext-wght-normal.woff2") format("woff2"); }
+  :root { --canvas: #e6ebe4; --canvas-ink: #5d6f68; }
+  :root {
+    --taste-ground: #fefdfc;
+    --taste-card: #ffffff;
+    --taste-ink: #0c231a;
+    --taste-ink-soft: #60766f;
+    --taste-line: rgba(12, 35, 26, .08);
+    --taste-accent: #e6ff55;
+    --taste-mist: #e5f3e8;
+    --taste-good: #1c8a3a;
+    --taste-bad: #a02929;
+    --taste-warn: #8b5b14;
+    --taste-night: #07140e;
+    --taste-night-surface: #173427;
+    --taste-sans: Manrope, "Segoe UI", Roboto, sans-serif;
+    /* Original 3D artwork. Blender geometry, lighting and materials live in icons/render.py. */
+    --taste-money-out: url("icons/out.png") center / contain no-repeat;
+    --taste-money-in: url("icons/in.png") center / contain no-repeat;
+    --taste-between: url("icons/between.png") center / contain no-repeat;
+    --taste-gist: url("icons/gist.png") center / contain no-repeat;
+    --taste-reached: url("icons/reached.png") center / contain no-repeat;
+    --taste-object: 48px;
+    --taste-feature: 80px;
+    --taste-shadow: drop-shadow(0 4px 3px rgba(12,35,26,.14));
+    --taste-radius: 18px;
+    --taste-ease: cubic-bezier(.2, .8, .2, 1);
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · Spendi design system
+From:     v1
+Change:   Add 3D icons to selected components and retain the Insights AI explanation and Ask Spendi.
+Source:   structure and rhythm from taste/finance-reference (27 supplied screenshots, 2026-12-21); colours, type and rules
+          from src/ui/theme.ts and AGENTS.md. Values here are proposals for theme.ts; docs/design-system.md maps them.
+Feels:    calm, bright and trustworthy; off-white paper under a pale green glow, forest ink, bold naira, soft 3D objects
+Rules:    - Paper #fefdfc, cards #fff radius 18 with 1px rgba(12,35,26,.08); cards in a group 8 apart, sections 24 apart
+          - Header: mist #e5f3e8 fading to paper over the top ≈ 20% of the screen; one lime sun, 120 wide, top right
+          - Amounts Manrope 800 at 34/38, −0.03em, as ₦12,500.50; kobo in #60766f; money in #1c8a3a, money out in ink
+          - Actions are forest #0c231a pills, 52 tall; lime #e6ff55 only behind forest text: selection, progress, sun
+          - Use 48px 3D objects for labelled shortcuts and milestones, 80px on the gist. Keep navigation and charts flat.
+          - Insights leads with a 28px-radius forest story card, its source, and 48px controls. Explain the numbers before the chart.
+Scale:    pieces at 1:1 in dp for a 360 dp Android phone; signature phones drawn at 340 wide (0.94×)
+Swaps:    none: Manrope is already bundled in public/files (OFL)
+Avoid:    decorative objects inside data rows, unlabelled AI output, lime text on white, red for ordinary spending, black #000, orange, iOS glass alerts, words implying Spendi holds or moves money
+-->
+
+<template id="palette" data-name="Palette · paper, forest, lime sun and pale green tints" data-w="680">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 500 13px/18px var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 120px; border-radius: 14px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 20px; }
+    .keys i { display: block; height: 28px; border-radius: 8px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .role { color: var(--taste-ink-soft); font-size: 12px; }
+    h3 { margin: 24px 0 10px; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:44;background:#fefdfc"></div><div style="flex:18;background:#fff"></div><div style="flex:12;background:linear-gradient(180deg,#e5f3e8,#fefdfc)"></div><div style="flex:10;background:#0c231a"></div><div style="flex:6;background:#07140e"></div><div style="flex:4;background:#60766f"></div><div style="flex:3;background:#e6ff55"></div><div style="flex:2;background:#1c8a3a"></div><div style="flex:1;background:#a02929"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#fefdfc"></i>#fefdfc<div class="role">paper · every light screen</div></div>
+      <div><i style="background:#fff"></i>#ffffff<div class="role">cards, sheets, fields</div></div>
+      <div><i style="background:linear-gradient(90deg,#e5f3e8,#fefdfc)"></i>#e5f3e8 → paper<div class="role">mist · header glow, quiet surfaces</div></div>
+      <div><i style="background:#0c231a"></i>#0c231a<div class="role">forest · type, icons, primary pills</div></div>
+      <div><i style="background:#60766f"></i>#60766f<div class="role">muted · meta, kobo, captions</div></div>
+      <div><i style="background:#e6ff55"></i>#e6ff55<div class="role">lime · selection, progress, sun</div></div>
+      <div><i style="background:#07140e"></i>#07140e<div class="role">night · splash, entry sheet, dark</div></div>
+      <div><i style="background:#173427"></i>#173427<div class="role">night surface · dark cards</div></div>
+    </div>
+    <h3>Feedback and tile washes</h3>
+    <div class="keys">
+      <div><i style="background:#1c8a3a"></i>#1c8a3a<div class="role">money in, synced, goal reached</div></div>
+      <div><i style="background:#a02929"></i>#a02929<div class="role">over limit, failed sync, delete</div></div>
+      <div><i style="background:#8b5b14"></i>#8b5b14<div class="role">warning, stale data, to label</div></div>
+      <div><i style="background:#dce4d9"></i>#dce4d9<div class="role">line · dividers, tracks</div></div>
+      <div><i style="background:#f6ffd0"></i>#f6ffd0<div class="role">lime wash · highlight tile</div></div>
+      <div><i style="background:#e3efe9"></i>#e3efe9<div class="role">sage wash · neutral tile</div></div>
+      <div><i style="background:#f8e3e1"></i>#f8e3e1<div class="role">red wash · over limit only</div></div>
+      <div><i style="background:#fbefd9"></i>#fbefd9<div class="role">amber wash · needs attention</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · Manrope, four weights" data-w="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .card { padding: 28px; display: grid; grid-template-columns: auto 1fr; gap: 6px 28px; align-items: end; }
+    .aa { font-size: 120px; line-height: .8; letter-spacing: -0.05em; font-weight: 800; }
+    .set { font-size: 15px; line-height: 22px; font-weight: 500; color: var(--taste-ink-soft); word-break: break-all; }
+    .weights { grid-column: 1 / -1; margin-top: 22px; border-top: 1px solid var(--taste-line); }
+    .weights div { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--taste-line); font-size: 22px; letter-spacing: -0.02em; }
+    .weights span { font-size: 12px; font-weight: 500; color: var(--taste-ink-soft); letter-spacing: 0; }
+    .name { grid-column: 1 / -1; margin-top: 14px; font-size: 13px; font-weight: 500; color: var(--taste-ink-soft); }
+  </style>
+  <div class="card">
+    <div class="aa">Aa</div>
+    <div class="set">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 ₦</div>
+    <div class="weights">
+      <div style="font-weight:800">₦48,250.<span style="font-size:22px;font-weight:800;color:#60766f">75</span> <span>800 · amounts, display</span></div>
+      <div style="font-weight:700">Rent by March <span>700 · titles, sections, buttons</span></div>
+      <div style="font-weight:600">Bolt ride to Yaba <span>600 · row titles, chips, labels</span></div>
+      <div style="font-weight:500">Covers 1–21 December <span>500 · body, meta, captions</span></div>
+    </div>
+    <div class="name">Manrope variable, OFL · bundled in public/files · tabular figures for amounts</div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · hero naira to tile caption" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 230px; align-items: baseline; gap: 24px; padding: 14px 28px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; }
+    .row:last-child { padding-bottom: 28px; }
+    .label { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--taste-ink-soft); font-variant-numeric: tabular-nums; }
+    .k { color: var(--taste-ink-soft); }
+  </style>
+  <div class="row"><span style="font: 800 34px/38px var(--taste-sans); letter-spacing: -0.03em; font-variant-numeric: tabular-nums">₦1,248,600<span class="k">.50</span></span><span class="label">hero amount · 800 · 34/38 · −0.03em</span></div>
+  <div class="row"><span style="font: 700 32px/38px var(--taste-sans); letter-spacing: -0.03em">Activity</span><span class="label">page title · 700 · 32/38 · −0.03em</span></div>
+  <div class="row"><span style="font: 700 24px/30px var(--taste-sans); letter-spacing: -0.02em">See where every naira goes</span><span class="label">onboarding headline · 700 · 24/30 · −0.02em</span></div>
+  <div class="row"><span style="font: 700 18px/24px var(--taste-sans); letter-spacing: -0.01em">This month’s limits</span><span class="label">section · 700 · 18/24 · −0.01em</span></div>
+  <div class="row"><span style="font: 600 15px/20px var(--taste-sans)">Shoprite Lekki</span><span class="label">row title, chip · 600 · 15/20 · 0</span></div>
+  <div class="row"><span style="font: 500 15px/23px var(--taste-sans); color: var(--taste-ink-soft)">Spendi tracks your plan. Your money stays in your bank.</span><span class="label">body · 500 · 15/23 · 0</span></div>
+  <div class="row"><span style="font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft)">GTBank •• 4821 · 14:20</span><span class="label">meta · 500 · 12/16 · 0</span></div>
+  <div class="row"><span style="font: 800 11px/14px var(--taste-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--taste-ink-soft)">Earned this week</span><span class="label">eyebrow · 800 · 11/14 · +0.14em</span></div>
+</template>
+
+<template id="signature" data-name="Signature · mist-glow Home and night entry sheet" data-w="960">
+  <style>
+    :host { display: block; background: #07140e; font-family: var(--taste-sans); color: var(--taste-ink); }
+    .stage { display: flex; gap: 56px; justify-content: center; padding: 48px 32px; }
+    .phone { width: 340px; height: 680px; border-radius: 40px; padding: 8px; flex: none;
+             background: linear-gradient(150deg, #2c3a33, #0f1a15 45%, #34433b 70%, #101b16);
+             box-shadow: 0 40px 90px rgb(0 0 0 / .55), inset 0 0 0 1px rgb(255 255 255 / .12); }
+    .screen { position: relative; height: 100%; border-radius: 32px; overflow: hidden; background: var(--taste-ground); }
+    .glow { position: absolute; inset: 0 0 auto; height: 200px; background: linear-gradient(180deg, #e5f3e8 0%, #eef7ef 50%, var(--taste-ground) 100%); }
+    .sun { position: absolute; top: -40px; right: -30px; width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle, rgba(230,255,85,.9) 0 30%, rgba(230,255,85,.35) 52%, rgba(230,255,85,0) 70%); }
+    .hills { position: absolute; top: 120px; left: 0; right: 0; height: 60px; opacity: .55; }
+    .cam { position: absolute; top: 12px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #0c231a; }
+    .status { position: relative; display: flex; justify-content: space-between; padding: 8px 22px 0; font: 600 12px/18px var(--taste-sans); }
+    .bar { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 16px 0; }
+    .av { width: 40px; height: 40px; border-radius: 50%; background: var(--taste-ink); color: var(--taste-accent); display: grid; place-items: center; font: 800 16px/1 var(--taste-sans); }
+    .hi { flex: 1; }
+    .hi small { display: block; font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .hi b { font: 700 17px/22px var(--taste-sans); letter-spacing: -0.01em; }
+    .rb { position: relative; width: 44px; height: 44px; border-radius: 50%; background: rgb(255 255 255 / .75); box-shadow: 0 0 0 1px var(--taste-line); display: grid; place-items: center; }
+    .rb svg { width: 18px; height: 18px; }
+    .rb em { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--taste-accent); color: var(--taste-ink); font: 800 10px/18px var(--taste-sans); font-style: normal; text-align: center; box-shadow: 0 0 0 2px var(--taste-ground); }
+    .seg { position: relative; display: flex; gap: 4px; margin: 14px 16px 0; padding: 4px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px var(--taste-line); }
+    .seg span { flex: 1; text-align: center; padding: 8px 0; border-radius: 999px; font: 600 13px/16px var(--taste-sans); }
+    .seg .on { background: var(--taste-ink); color: #fff; }
+    .hero { position: relative; margin: 12px 16px 0; padding: 16px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 1px var(--taste-line), 0 10px 30px rgb(12 35 26 / .06); }
+    .eb { font: 800 10px/14px var(--taste-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--taste-ink-soft); }
+    .amt { margin-top: 4px; font: 800 30px/34px var(--taste-sans); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+    .k { color: var(--taste-ink-soft); }
+    .two { display: flex; gap: 8px; margin-top: 12px; }
+    .two div { flex: 1; padding: 10px; border-radius: 14px; }
+    .two small { display: block; font: 500 11px/14px var(--taste-sans); color: var(--taste-ink-soft); }
+    .two b { font: 800 15px/20px var(--taste-sans); letter-spacing: -0.02em; }
+    .cov { display: flex; align-items: center; gap: 6px; margin-top: 10px; font: 500 11px/14px var(--taste-sans); color: var(--taste-ink-soft); }
+    .cov i { width: 6px; height: 6px; border-radius: 50%; background: var(--taste-warn); }
+    .acts { position: relative; display: flex; gap: 8px; margin: 12px 16px 0; }
+    .acts span { flex: 1; display: grid; justify-items: center; gap: 4px; padding: 10px 0; border-radius: 16px; background: linear-gradient(145deg, #fff 40%, #f0f7ef); box-shadow: 0 0 0 1px var(--taste-line); font: 750 11px/14px var(--taste-sans); }
+    .acts .object, .hint .object { flex: none; width: var(--taste-object); height: var(--taste-object); filter: var(--taste-shadow); }
+    .hint { position: relative; display: flex; align-items: center; gap: 10px; margin: 14px 16px 0; padding: 12px; border-radius: 18px; color: var(--taste-ground); background: var(--taste-ink); }
+    .hint b { display: block; font: 700 13px/18px var(--taste-sans); }
+    .hint p { margin: 3px 0 0; font: 500 12px/16px var(--taste-sans); color: var(--taste-mist); }
+    .nav { position: absolute; left: 10px; right: 10px; bottom: 12px; display: flex; justify-content: space-around; padding: 6px; border-radius: 26px; background: rgb(255 255 255 / .9); box-shadow: 0 0 0 1px var(--taste-line), 0 10px 26px rgb(12 35 26 / .1); }
+    .nav span { display: grid; justify-items: center; gap: 2px; min-width: 56px; padding: 6px 4px; border-radius: 20px; font: 600 10px/12px var(--taste-sans); color: var(--taste-ink-soft); }
+    .nav svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .nav span { min-width: 0; flex: 1; }
+    .nav .on { background: var(--taste-accent); color: var(--taste-ink); }
+    /* night entry */
+    .night { background: var(--taste-night); color: #f2f7f3; }
+    .night .top { position: absolute; inset: 0 0 auto; height: 112px; border-radius: 0 0 28px 28px; overflow: hidden; background: linear-gradient(180deg, #e5f3e8, #cfe5d5); }
+    .night .status, .night .ttl { color: var(--taste-ink); }
+    .ttl { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 0; font: 700 16px/22px var(--taste-sans); }
+    .ttl .rb { width: 40px; height: 40px; }
+    .nseg { position: relative; display: flex; gap: 6px; margin: 60px 16px 0; }
+    .nseg span { flex: 1; text-align: center; padding: 10px 0; border-radius: 999px; background: var(--taste-night-surface); font: 600 13px/16px var(--taste-sans); color: #cfe3d3; }
+    .nseg .on { background: var(--taste-accent); color: var(--taste-ink); }
+    .chip { display: table; margin: 16px auto 0; padding: 6px 12px; border-radius: 999px; background: var(--taste-night-surface); font: 600 11px/14px var(--taste-sans); color: #cfe3d3; }
+    .namt { text-align: center; margin-top: 10px; font: 800 36px/42px var(--taste-sans); letter-spacing: -0.03em; color: #fefdfc; }
+    .namt .k { color: #8fa89b; }
+    .nf { margin: 10px 16px 0; padding: 13px 16px; border-radius: 999px; background: #0f2219; box-shadow: inset 0 0 0 1px #24453a; font: 500 13px/16px var(--taste-sans); color: #8fa89b; }
+    .nf.v { color: #f2f7f3; }
+    .nf.s::after { content: "⌄"; float: right; color: #8fa89b; }
+    .tmp { margin: 12px 16px 0; font: 500 11px/14px var(--taste-sans); color: #cfe3d3; display: flex; gap: 6px; align-items: center; }
+    .tmp i { width: 8px; height: 8px; border-radius: 50%; background: #ffd18b; }
+    .nsave { margin: 16px 16px 0; padding: 15px 0; text-align: center; border-radius: 999px; background: var(--taste-accent); color: var(--taste-ink); font: 700 15px/20px var(--taste-sans); }
+    .ncancel { margin-top: 12px; text-align: center; font: 600 14px/18px var(--taste-sans); color: #cfe3d3; }
+  </style>
+  <div class="stage">
+    <div class="phone" role="img" aria-label="Spendi Home: mist glow with a lime sun, greeting, period switch, earned and spent card with coverage, three add actions, an insight card and the five-tab bar">
+      <div class="screen">
+        <div class="glow"></div><div class="sun"></div>
+        <svg class="hills" viewBox="0 0 340 60" preserveAspectRatio="none"><path d="M0 40 C60 10 120 12 170 34 S270 14 340 30 V60 H0Z" fill="#d6ead9"/><path d="M0 52 C80 30 150 36 210 48 S300 38 340 44 V60 H0Z" fill="#c7e1cc"/></svg>
+        <div class="cam"></div>
+        <div class="status"><span>9:41</span><span>▾ ▴ ▮</span></div>
+        <div class="bar">
+          <div class="av">T</div>
+          <div class="hi"><small>Good evening,</small><b>Tobi</b></div>
+          <span class="rb"><svg viewBox="0 0 18 18" fill="none" stroke="#0c231a" stroke-width="1.8"><path d="M4.5 12.5V8a4.5 4.5 0 0 1 9 0v4.5l1.2 1.5H3.3l1.2-1.5zM7.3 16h3.4"/></svg><em>3</em></span>
+          <span class="rb"><svg viewBox="0 0 18 18" fill="none" stroke="#0c231a" stroke-width="2"><path d="M9 3.5v11M3.5 9h11"/></svg></span>
+        </div>
+        <div class="seg"><span>This week</span><span class="on">This month</span></div>
+        <div class="hero">
+          <div class="eb">Earned minus spent · Lagos</div>
+          <div class="amt">₦386,940<span class="k">.20</span></div>
+          <div class="two">
+            <div style="background:linear-gradient(135deg,#e5f3e8,#fff 75%)"><small>Earned</small><b style="color:#1c8a3a">₦420,000</b></div>
+            <div style="background:linear-gradient(135deg,#f6ffd0,#fff 75%)"><small>Spent</small><b>₦33,059<span class="k">.80</span></b></div>
+          </div>
+          <div class="cov"><i></i>Covers 1–21 Dec · 3 payments to label</div>
+        </div>
+        <div class="acts">
+          <span><i class="object" aria-hidden="true" style="background:var(--taste-money-out)"></i>Money out</span>
+          <span><i class="object" aria-hidden="true" style="background:var(--taste-money-in)"></i>Money in</span>
+          <span><i class="object" aria-hidden="true" style="background:var(--taste-between)"></i>Between mine</span>
+        </div>
+        <div class="hint">
+          <i class="object" aria-hidden="true" style="background:var(--taste-gist)"></i>
+          <div><b>Your money gist</b><p>Food made up 41% of your spending. See the breakdown in Insights.</p></div>
+        </div>
+        <div class="nav">
+          <span class="on"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"/></svg>Home</span>
+          <span><svg viewBox="0 0 24 24"><path d="M3 12H7L10 4 14 20 17 12H21"/></svg>Activity</span>
+          <span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M8 3V7M16 3V7M3 10H21M8 15L11 18 16 13"/></svg>Plan</span>
+          <span><svg viewBox="0 0 24 24"><path d="M5 20V13M12 20V4M19 20V8" stroke-width="3"/></svg>Insights</span>
+          <span><svg viewBox="0 0 24 24"><path d="M4 7H9M15 7H20M4 17H11M17 17H20"/><circle cx="12" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></svg>Settings</span>
+        </div>
+      </div>
+    </div>
+    <div class="phone" role="img" aria-label="Spendi night entry sheet: mist top, money out, money in and between-my-accounts segments, account chip, large naira amount, pill fields, a draft notice and a lime Save pill">
+      <div class="screen night">
+        <div class="top"></div><div class="cam"></div>
+        <div class="status"><span>9:41</span><span>▾ ▴ ▮</span></div>
+        <div class="ttl"><span class="rb"><svg viewBox="0 0 18 18" fill="none" stroke="#0c231a" stroke-width="2"><path d="M11 4 6 9l5 5"/></svg></span><span>Add a record</span><span style="width:40px"></span></div>
+        <div class="nseg"><span class="on">Money out</span><span>Money in</span><span>Between mine</span></div>
+        <div class="chip">GTBank •• 4821 ⌄</div>
+        <div class="namt">₦4,500<span class="k">.00</span></div>
+        <div class="nf v">Today, 21 Dec</div>
+        <div class="nf v">Bolt ride to Yaba</div>
+        <div class="nf v s">Transport</div>
+        <div class="nf v s">Doesn’t repeat</div>
+        <div class="nf">Note (optional)</div>
+        <div class="tmp"><i></i>Draft · not saved yet</div>
+        <div class="nsave">Save record</div>
+        <div class="ncancel">Discard</div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="insights" data-name="Insights · AI gist, spending breakdown and Ask Spendi" data-w="360">
+  <style>
+    :host { display: block; color: var(--taste-ink); background: linear-gradient(var(--taste-mist),var(--taste-ground) 200px); font: 500 15px/1.5 var(--taste-sans); font-variant-numeric: tabular-nums; }
+    * { box-sizing: border-box; }
+    main { padding: 20px 16px; }
+    h1,h2,h3,p { margin: 0; }
+    h1 { font: 800 32px/38px var(--taste-sans); letter-spacing: -.04em; }
+    h2 { font: 800 25px/30px var(--taste-sans); letter-spacing: -.035em; text-wrap: balance; }
+    h3 { font: 800 17px/22px var(--taste-sans); letter-spacing: -.02em; }
+    .line { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .note { font: 600 12px/18px var(--taste-sans); color: #486258; }
+    button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: none; border-radius: 999px; color: inherit; background: none; cursor: pointer; padding: 0 10px; min-height: 48px; font: 750 13px/18px var(--taste-sans); }
+    button:hover { box-shadow: inset 0 0 0 1px currentColor; }
+    button:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 2px; box-shadow: 0 0 0 5px var(--taste-accent); }
+    button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .scopes { display: flex; flex-wrap: wrap; margin: 14px 0; border-radius: 30px; background: var(--taste-card); box-shadow: 0 0 0 1px var(--taste-line); }
+    .scopes button { flex: 1 0 auto; }
+    .scopes [aria-pressed=true], .ask { background: var(--taste-accent); color: var(--taste-ink); }
+    .story { position: relative; isolation: isolate; padding: 18px; border-radius: 28px; background: radial-gradient(circle at 90% 0%,#325542,transparent 42%),var(--taste-ink); color: var(--taste-ground); overflow: hidden; }
+    .story::before { content: ""; position: absolute; z-index: -1; inset: -85px -65px auto auto; width: 222px; height: 222px; border-radius: 50%; background: repeating-radial-gradient(circle,transparent 0 22px,rgba(230,255,85,.17) 23px 24px); }
+    .story .object { position: absolute; top: 8px; right: 12px; width: var(--taste-feature); height: var(--taste-feature); filter: var(--taste-shadow); }
+    .source { display: inline-block; margin: 4px 0 16px; padding: 5px 11px; font: 800 12px/16px var(--taste-sans); border-radius: 20px; color: var(--taste-ink); background: var(--taste-mist); }
+    .story h2 { max-width: 80%; overflow-wrap: anywhere; }
+    .story p, .chat p { overflow-wrap: anywhere; }
+    .story p { margin: 10px 0 16px; color: #e2efe6; }
+    .story .line { border-top: 1px solid #41614f; padding-top: 10px; }
+    .tone { display: flex; border-radius: 30px; background: var(--taste-night); }
+    .tone [aria-pressed=true] { color: var(--taste-ink); background: var(--taste-mist); }
+    .fresh { padding: 0 4px; }
+    .ask { margin-top: 12px; width: 100%; font-size: 15px; }
+    .paper { margin-top: 12px; background: var(--taste-card); border-radius: var(--taste-radius); padding: 16px; box-shadow: 0 0 0 1px var(--taste-line),0 8px 24px #0c231a08; }
+    .total { margin: 3px 0 14px; font: 800 24px/30px var(--taste-sans); letter-spacing: -.03em; overflow-wrap: anywhere; }
+    .category { margin-top: 10px; font-size: 13px; }
+    .track { margin-top: 5px; height: 9px; border-radius: 10px; overflow: hidden; background: #eef4ef; }
+    .track i { display: block; height: 100%; border-radius: inherit; background: #63977b; }
+    .category:first-child i { background: var(--taste-ink); }
+    .coverage { margin-top: 14px; border-top: 1px solid var(--taste-line); padding-top: 12px; }
+    .missing { color: var(--taste-warn); }
+    .settings { margin-top: 16px; }
+    .settings button, .back { background: var(--taste-mist); }
+    .settings p { margin-top: 6px; }
+    .chat h2 { margin: 18px 0 6px; }
+    .chat .object { width: var(--taste-object); height: var(--taste-object); }
+    .question { margin: 20px 0 8px 28px; border-radius: 18px 18px 4px 18px; background: var(--taste-ink); color: var(--taste-ground); padding: 14px; }
+    .chat .paper { border-radius: 4px 18px 18px; margin: 0 18px 18px 0; }
+    .chat .paper p { margin-top: 6px; }
+    .prompts { display: grid; gap: 8px; margin: 12px 0; }
+    .prompts button { border: 1px solid #bbcebf; background: #f4f9f4; }
+    .prompts [aria-pressed=true] { border-color: var(--taste-ink); background: var(--taste-mist); }
+    [hidden] { display: none; }
+  </style>
+  <main>
+    <section id="overview">
+      <div class="line"><h1>Insights</h1><span class="note">Sample data</span></div>
+      <p class="note" id="period"></p>
+      <div class="scopes" role="group" aria-label="Insight period">
+        <button>Week</button><button>Month</button><button>3 months</button><button>Year</button>
+      </div>
+      <article class="story">
+        <i class="object" aria-hidden="true" style="background:var(--taste-gist)"></i>
+        <span class="source"></span>
+        <div aria-live="polite"><h2></h2><p></p></div>
+        <div class="line">
+          <button class="fresh"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg>Fresh gist</button>
+          <div class="tone" role="group" aria-label="Gist language"><button>English</button><button>Pidgin</button></div>
+        </div>
+        <button class="ask"><svg viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 1-13 8l-5 2 1.5-5A9 9 0 1 1 21 11Z"/><path d="M8 11h.1M12 11h.1M16 11h.1"/></svg>Ask Spendi</button>
+      </article>
+      <section class="paper">
+        <h3>Where your money went</h3>
+        <div class="total"></div>
+        <div id="bars"></div>
+        <div class="coverage note"><p id="basis"></p><p class="missing"></p></div>
+      </section>
+      <div class="settings">
+        <div class="line"><h3>Answer source</h3><button id="mode"></button></div>
+        <p class="note" id="privacy"></p>
+      </div>
+    </section>
+    <section class="chat" hidden>
+      <div class="line"><button class="back">‹ Back to Insights</button><i class="object" aria-hidden="true" style="background:var(--taste-gist)"></i></div>
+      <h2>Ask Spendi</h2>
+      <p class="note" id="chatPeriod"></p>
+      <div aria-live="polite">
+        <p class="question"></p>
+        <div class="paper"><strong class="note" id="origin"></strong><p id="answer"></p></div>
+      </div>
+      <h3>Ask about your figures</h3>
+      <div class="prompts"><button></button><button></button><button></button></div>
+      <p class="note">Sample conversation. These questions use the same figures as your gist. No data leaves this preview.</p>
+    </section>
+  </main>
+</template>
+<script>
+  taste.setup('insights', root => {
+    // Synthetic amounts in kobo. Change the period once for the story, chart and answers.
+    const samples = [
+      { dates: '21 Dec 2026', amounts: [210000,150000,90000], count: 3, missing: 1 },
+      { dates: '1–21 Dec 2026', amounts: [1355000,1080000,870980], count: 24, missing: 3 },
+      { dates: '1 Oct – 21 Dec 2026', amounts: [5475000,4150000,2875000], count: 79, missing: 6 },
+      { dates: '1 Jan – 21 Dec 2026', amounts: [22000000,15800000,12200000], count: 286, missing: 8 }
+    ]
+    const categories = ['Food', 'Transport', 'Other spending']
+    const money = k => '₦' + (k / 100).toLocaleString('en-US', { minimumFractionDigits: k % 100 ? 2 : 0 })
+    const find = selector => root.querySelector(selector)
+    const buttons = selector => Array.from(root.querySelectorAll(selector + ' button'))
+    let period = 1, pidgin = false, alternate = false, ai = true, prompt = 0
+    function group(selector, selected, pick) {
+      buttons(selector).forEach((button, i) => {
+        button.setAttribute('aria-pressed', i === selected)
+        button.onclick = () => { pick(i); render() }
+      })
+    }
+    function render() {
+      const { dates, amounts, count, missing } = samples[period]
+      const total = amounts.reduce((sum, n) => sum + n, 0)
+      const [food, transport, other] = amounts.map(money)
+      const share = Math.round(100 * amounts[0] / total) + '%'
+      const gap = money(amounts[0] - amounts[1])
+      const spent = money(total)
+      const basis = count + ' labelled payments · NGN only'
+      const omission = missing + (missing === 1 ? ' payment left out' : ' payments left out') + ' until labelled.'
+      find('#period').textContent = 'Your money gist · ' + dates
+      group('.scopes', period, i => { period = i; alternate = false })
+      group('.tone', Number(pidgin), i => { pidgin = !!i })
+      find('.source').textContent = ai ? 'AI gist · Preview' : 'Offline gist'
+      const foodStory = pidgin
+        ? [`Na food take ${share} of wetin you spend`, `You spend ${spent} in all. Food take ${food}, ${gap} more than transport.`]
+        : [`Food took ${share} of your spending`, `You spent ${food} on food out of ${spent} in total. That’s ${gap} more than you spent on transport.`]
+      const pair = money(amounts[0] + amounts[1])
+      const pairStory = pidgin
+        ? ['Food and transport', `Both of dem take ${pair} out of ${spent}. You spend ${other} on other things.`]
+        : ['Food and transport', `Together they accounted for ${pair} of your ${spent} in spending. The remaining ${other} went to other categories.`]
+      const [headline, copy] = alternate ? pairStory : foodStory
+      find('.story h2').textContent = headline
+      find('.story p').textContent = copy
+      find('.total').textContent = spent
+      find('#bars').replaceChildren(...amounts.map((n,i) => {
+        const row = document.createElement('div')
+        row.className = 'category'
+        row.innerHTML = '<div class="line"><span></span><b></b></div><div class="track" aria-hidden="true"><i></i></div>'
+        row.querySelector('span').textContent = categories[i] + ' · ' + Math.round(100*n/total) + '%'
+        row.querySelector('b').textContent = money(n)
+        row.querySelector('i').style.width = (100*n/total) + '%'
+        return row
+      }))
+      find('#basis').textContent = basis
+      find('.missing').textContent = omission
+      find('#mode').textContent = ai ? 'Preview offline' : 'Preview AI'
+      find('#privacy').textContent = ai
+        ? 'AI preview only. Spendi needs your permission and an internet connection for AI. This preview sends nothing.'
+        : 'Offline answers use records on this phone. Going online alone never enables AI.'
+      find('#chatPeriod').textContent = dates + ' · Sample data'
+      find('#origin').textContent = ai ? 'AI answer · Preview' : 'Offline answer'
+      const questions = pidgin
+        ? ['How una get that ' + share + '?', 'How much I spend on transport?', 'Which payments una count?']
+        : ['How did you get ' + share + '?', 'How much went to transport?', 'Which payments counted?']
+      const answers = pidgin
+        ? [`Food take ${food}. Divide am by ${spent} wey you spend in all, round am to the nearest percent, na ${share}.`, `Transport take ${transport}. Na ${gap} less than food.`, `Na ${count} naira payments wey you don label we count. ${omission}`]
+        : [`Divide your food spending (${food}) by the total (${spent}). Rounded to the nearest percent, that’s ${share}.`, `Transport came to ${transport}. That’s ${gap} less than food.`, `I counted ${count} labelled naira payments. ${omission}`]
+      buttons('.prompts').forEach((b,i) => b.textContent = questions[i])
+      group('.prompts', prompt, i => { prompt = i })
+      find('.question').textContent = questions[prompt]
+      find('#answer').textContent = answers[prompt]
+    }
+    function chat(open) {
+      find('#overview').hidden = open
+      find('.chat').hidden = !open
+      find(open ? '.back' : '.ask').focus({preventScroll:true})
+    }
+    find('.ask').onclick = () => chat(true)
+    find('.back').onclick = () => chat(false)
+    find('.fresh').onclick = () => { alternate = !alternate; render() }
+    find('#mode').onclick = () => { ai = !ai; render() }
+    render()
+  })
+</script>
+
+<template id="buttons" data-name="Button · forest pill, soft pill, lime on night, danger" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .grid { display: grid; grid-template-columns: 70px repeat(4, 1fr); gap: 14px 12px; padding: 28px; align-items: center; }
+    .label { font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .night { grid-column: 1 / -1; display: grid; grid-template-columns: 70px repeat(4, 1fr); gap: 12px; align-items: center; margin: 4px -28px -28px; padding: 18px 28px 24px; background: var(--taste-night); }
+    .night .label { color: #8fa89b; }
+    button { font: 700 15px/20px var(--taste-sans); border: 0; border-radius: 999px; height: 52px; padding: 0 16px; cursor: pointer; width: 100%;
+             transition: transform 160ms var(--taste-ease), background-color 160ms; }
+    .primary { color: #fefdfc; background: var(--taste-ink); }
+    .primary:hover, .primary.is-hover { background: #173427; }
+    .soft { color: var(--taste-ink); background: #f1f7ee; box-shadow: inset 0 0 0 1px rgba(12,35,26,.1); }
+    .soft:hover, .soft.is-hover { background: #e5f3e8; }
+    .lime { color: var(--taste-ink); background: var(--taste-accent); }
+    .lime:hover, .lime.is-hover { background: #f0ff8f; }
+    .danger { color: var(--taste-bad); background: #f8e3e1; }
+    .danger:hover, .danger.is-hover { background: #f3d3d0; }
+    button:active, button.is-press { transform: scale(.97); }
+    button:focus-visible, button.is-focus { outline: 2px solid var(--taste-ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--taste-accent); }
+    .night button:focus-visible, .night button.is-focus { outline-color: var(--taste-accent); box-shadow: none; }
+    button:disabled { cursor: default; color: rgba(12,35,26,.4); background: #e9eee7; box-shadow: none; }
+    .night button:disabled { color: #5d7a6c; background: #173427; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="grid">
+    <span></span><span class="label">rest</span><span class="label">press</span><span class="label">focus</span><span class="label">disabled</span>
+    <span class="label">primary</span><button class="primary" type="button">Continue</button><button class="primary is-press" type="button">Continue</button><button class="primary is-focus" type="button">Continue</button><button class="primary" type="button" disabled>Continue</button>
+    <span class="label">soft</span><button class="soft" type="button">Later</button><button class="soft is-press" type="button">Later</button><button class="soft is-focus" type="button">Later</button><button class="soft" type="button" disabled>Later</button>
+    <span class="label">danger</span><button class="danger" type="button">Delete</button><button class="danger is-press" type="button">Delete</button><button class="danger is-focus" type="button">Delete</button><button class="danger" type="button" disabled>Delete</button>
+    <div class="night"><span class="label">on night</span><button class="lime" type="button">Sign in</button><button class="lime is-press" type="button">Sign in</button><button class="lime is-focus" type="button">Sign in</button><button class="lime" type="button" disabled>Sign in</button></div>
+  </div>
+</template>
+
+<template id="segments" data-name="Segmented control · period chips, stepper and in/out switch" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .wrap { padding: 24px 20px; display: grid; gap: 12px; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    button { font: 600 13px/16px var(--taste-sans); border: 0; cursor: pointer; color: var(--taste-ink); background: #fff;
+             box-shadow: 0 0 0 1px var(--taste-line); border-radius: 999px; min-height: 44px; padding: 0 14px; transition: background-color 160ms var(--taste-ease); }
+    .chips button[aria-pressed="true"] { background: var(--taste-accent); box-shadow: inset 0 0 0 1.5px var(--taste-ink); }
+    .step { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 4px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px var(--taste-line); font: 700 14px/18px var(--taste-sans); }
+    .step button { width: 40px; min-height: 40px; padding: 0; box-shadow: none; font-size: 18px; }
+    .two { display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px var(--taste-line); }
+    .two button { flex: 1; box-shadow: none; }
+    .two button[aria-pressed="true"] { background: var(--taste-ink); color: #fefdfc; }
+    button:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  </style>
+  <div class="wrap">
+    <div class="chips" role="group" aria-label="Period"><button type="button" aria-pressed="false">Today</button><button type="button" aria-pressed="false">Week</button><button type="button" aria-pressed="true">Month</button><button type="button" aria-pressed="false">Year</button><button type="button" aria-pressed="false">Custom</button></div>
+    <div class="step"><button type="button" aria-label="Previous month">‹</button><span>December 2026</span><button type="button" aria-label="Next month">›</button></div>
+    <div class="two" role="group" aria-label="Direction"><button type="button" aria-pressed="false">Money in</button><button type="button" aria-pressed="true">Money out</button></div>
+  </div>
+</template>
+<script>
+  taste.setup('segments', (root) => {
+    root.querySelectorAll('[role="group"]').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)))
+    }))
+  })
+</script>
+
+<template id="fields" data-name="Input · pill field: rest, focus, error and set by source" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .wrap { padding: 24px 20px; display: grid; gap: 6px; }
+    label { font: 700 13px/18px var(--taste-sans); margin-top: 8px; }
+    .f { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 16px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px rgba(12,35,26,.14); transition: box-shadow 160ms var(--taste-ease); }
+    .f svg { width: 16px; height: 16px; flex: none; }
+    input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 600 15px/20px var(--taste-sans); color: var(--taste-ink); }
+    input::placeholder { color: #93a49d; font-weight: 500; }
+    .f:focus-within { box-shadow: 0 0 0 2px var(--taste-ink), 0 0 0 6px rgba(230,255,85,.7); }
+    .hint { font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft); padding-left: 6px; }
+    .err .f { box-shadow: 0 0 0 2px var(--taste-bad); }
+    .err .hint { color: var(--taste-bad); }
+    .err .hint::before { content: "⚠ "; }
+    .locked .f { background: #f1f7ee; box-shadow: none; }
+    .locked input { color: var(--taste-ink-soft); }
+    .tag { font: 700 11px/1 var(--taste-sans); color: var(--taste-ink); background: var(--taste-mist); padding: 5px 8px; border-radius: 999px; white-space: nowrap; }
+    input:focus-visible { outline: none; }
+    .f:has(input:focus-visible) { outline: 2px solid var(--taste-ink); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { .f { transition: none; } }
+  </style>
+  <div class="wrap">
+    <label for="d1">Description</label>
+    <div class="f"><svg viewBox="0 0 16 16" fill="none" stroke="#0c231a" stroke-width="1.6"><path d="M3 13l1-3 7-7 2 2-7 7-3 1z"/></svg><input id="d1" placeholder="What was this for?"></div>
+    <span class="hint">Stays on this phone</span>
+    <div class="err" style="display:grid;gap:6px"><label for="d2">Amount · ₦</label>
+      <div class="f"><svg viewBox="0 0 16 16" fill="none" stroke="#a02929" stroke-width="1.6"><path d="M4 13V3l8 10V3M2.5 7h11M2.5 9.5h11"/></svg><input id="d2" value="12,500.505" aria-invalid="true" aria-describedby="d2e"></div>
+      <span class="hint" id="d2e">Use up to two decimal places, like ₦12,500.50</span></div>
+    <div class="locked" style="display:grid;gap:6px"><label for="d3">Amount from bank alert</label>
+      <div class="f"><svg viewBox="0 0 16 16" fill="none" stroke="#60766f" stroke-width="1.6"><rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg><input id="d3" value="₦4,500.00" readonly><span class="tag">From Gmail</span></div>
+      <span class="hint">Set by the source. Edit the description and category instead.</span></div>
+  </div>
+</template>
+
+<template id="rows" data-name="List row · activity by day and an unread reminder" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .wrap { padding: 20px; display: grid; gap: 10px; }
+    .card { background: #fff; border-radius: 18px; box-shadow: 0 0 0 1px var(--taste-line); padding: 4px 14px 8px; }
+    .day { display: flex; justify-content: space-between; padding: 10px 0 2px; font: 700 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .r { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+    .r i { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font: 800 15px/1 var(--taste-sans); font-style: normal; }
+    .r div { flex: 1; min-width: 0; }
+    .r b { display: block; font: 600 15px/20px var(--taste-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .r small { font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .amt { font: 800 15px/20px var(--taste-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .k { color: var(--taste-ink-soft); font-weight: 700; }
+    .todo b { color: var(--taste-warn); }
+    .n { display: flex; gap: 12px; padding: 14px; border-radius: 18px; background: linear-gradient(135deg, #f6ffd0, #fff 70%); box-shadow: 0 0 0 1px rgba(12,35,26,.12); }
+    .n i { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--taste-ink); color: var(--taste-accent); display: grid; place-items: center; font: 800 15px/1 var(--taste-sans); font-style: normal; }
+    .n b { display: block; font: 700 14px/18px var(--taste-sans); }
+    .n p { margin: 2px 0 0; font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .n time { margin-left: auto; font: 500 11px/18px var(--taste-sans); color: var(--taste-ink-soft); white-space: nowrap; }
+    .n time::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--taste-ink); box-shadow: 0 0 0 2px var(--taste-accent); vertical-align: 0; }
+  </style>
+  <div class="wrap">
+    <div class="card">
+      <div class="day"><span>Today</span><span>−₦17,950.00</span></div>
+      <div class="r"><i style="background:#e8f7ea">🍴</i><div><b>Chicken Republic Ikeja</b><small>Food · GTBank •• 4821 · 13:05</small></div><span class="amt">−₦4,450.<span class="k">00</span></span></div>
+      <div class="r todo"><i style="background:#fbefd9">?</i><div><b>Needs a description</b><small>Opay •• 0912 · 11:40</small></div><span class="amt">−₦13,500.<span class="k">00</span></span></div>
+      <div class="day"><span>Fri 19 Dec</span><span>+₦420,000.00</span></div>
+      <div class="r"><i style="background:#e5f3e8">💼</i><div><b>December salary</b><small>Salary · GTBank •• 4821</small></div><span class="amt" style="color:#1c8a3a">+₦420,000.<span class="k">00</span></span></div>
+    </div>
+    <div class="n"><i>!</i><div><b>Transport at 80% of its limit</b><p>₦6,000 left for this month.</p></div><time>2h ago</time></div>
+  </div>
+</template>
+
+<template id="progress" data-name="Progress · goals, limit rings and stat tiles" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .wrap { padding: 20px; display: grid; gap: 8px; }
+    .g { background: #fff; border-radius: 18px; box-shadow: 0 0 0 1px var(--taste-line); padding: 14px; }
+    .g b { font: 700 14px/18px var(--taste-sans); }
+    .bar { position: relative; height: 10px; margin: 10px 0 6px; border-radius: 999px; background: var(--taste-mist); overflow: hidden; }
+    .bar i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--taste-accent); box-shadow: inset 0 0 0 1.5px var(--taste-ink); }
+    .meta { display: flex; justify-content: space-between; align-items: center; font: 600 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .meta span:first-child { color: var(--taste-ink); }
+    .done { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; background: linear-gradient(135deg, #e5f3e8, #fff 80%); }
+    .done .object { width: var(--taste-object); height: var(--taste-object); filter: var(--taste-shadow); }
+    .done .bar i { background: var(--taste-good); box-shadow: none; }
+    .tag { font: 800 11px/16px var(--taste-sans); color: #fff; background: var(--taste-good); border-radius: 999px; padding: 1px 8px; }
+    .rings { display: flex; gap: 8px; }
+    .lim { flex: 1; background: #fff; border-radius: 18px; box-shadow: 0 0 0 1px var(--taste-line); padding: 12px; }
+    .lim.over { background: linear-gradient(135deg, #f8e3e1, #fff 75%); }
+    .ring { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+    .ring::after { content: attr(data-p); width: 32px; height: 32px; border-radius: 50%; background: #fff; display: grid; place-items: center; font: 800 10px/1 var(--taste-sans); }
+    .lim b { display: block; margin-top: 10px; font: 700 13px/18px var(--taste-sans); }
+    .lim span { display: block; font: 800 15px/20px var(--taste-sans); letter-spacing: -0.02em; }
+    .lim small { font: 600 11px/14px var(--taste-sans); color: var(--taste-ink-soft); }
+    .over small { color: var(--taste-bad); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 20px; }
+    .t { min-height: 100px; padding: 12px; border-radius: 18px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 0 0 1px var(--taste-line); }
+    .t i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #fff; box-shadow: 0 0 0 1px var(--taste-line); font: 800 13px/1 var(--taste-sans); font-style: normal; }
+    .t b { font: 800 16px/22px var(--taste-sans); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .t small { display: block; font: 500 11px/14px var(--taste-sans); color: var(--taste-ink-soft); }
+    .k { color: var(--taste-ink-soft); }
+  </style>
+  <div class="wrap">
+    <div class="g"><b>Rent by March</b><div class="bar" role="progressbar" aria-label="Rent by March" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100"><i style="width:62%"></i></div><div class="meta"><span>₦744,000 of ₦1,200,000</span><span>62%</span></div></div>
+    <div class="g done"><i class="object" aria-hidden="true" style="background:var(--taste-reached)"></i><div><b>Emergency fund</b><div class="bar" role="progressbar" aria-label="Emergency fund" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100"><i style="width:100%"></i></div><div class="meta"><span>₦250,000 saved</span><span class="tag">✓ Reached</span></div></div></div>
+    <div class="rings">
+      <div class="lim"><div class="ring" data-p="80%" style="background:conic-gradient(#0c231a 0 80%, #e5f3e8 0)"></div><b>Transport</b><span>₦24,000</span><small>₦6,000 left · month</small></div>
+      <div class="lim over"><div class="ring" data-p="112%" style="background:conic-gradient(#a02929 0 100%)"></div><b>Food</b><span>₦33,600</span><small>₦3,600 over · month</small></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="t" style="background:linear-gradient(135deg,#e5f3e8,#fff 70%)"><i>#</i><div><b>84</b><small>Payments this month</small></div></div>
+    <div class="t" style="background:linear-gradient(135deg,#f6ffd0,#fff 70%)"><i>÷</i><div><b>₦3,940.<span class="k">15</span></b><small>Average payment</small></div></div>
+    <div class="t" style="background:linear-gradient(135deg,#e3efe9,#fff 70%)"><i>↑</i><div><b>₦85,000.<span class="k">00</span></b><small>Biggest payment · Rent</small></div></div>
+    <div class="t" style="background:linear-gradient(135deg,#e5f3e8,#fff 70%)"><i>★</i><div><b>Food</b><small>Top by amount · 41%</small></div></div>
+    <div class="t" style="background:linear-gradient(135deg,#e3efe9,#fff 70%)"><i>≡</i><div><b>Transport</b><small>Top by count · 23 rides</small></div></div>
+    <div class="t" style="background:linear-gradient(135deg,#fbefd9,#fff 70%)"><i style="color:#8b5b14">!</i><div><b style="color:#8b5b14">3 to label</b><small>Not in your totals yet</small></div></div>
+  </div>
+</template>
+
+<template id="toggles" data-name="Toggle · reminder types with forest and lime switches" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .card { margin: 20px; background: #fff; border-radius: 18px; box-shadow: 0 0 0 1px var(--taste-line); padding: 2px 16px; }
+    label { display: flex; align-items: center; gap: 12px; min-height: 64px; cursor: pointer; border-top: 1px solid var(--taste-line); }
+    label:first-child { border-top: 0; }
+    label div { flex: 1; }
+    b { display: block; font: 600 14px/18px var(--taste-sans); }
+    small { font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    input { appearance: none; flex: none; width: 52px; height: 32px; margin: 0; border-radius: 999px; background: #e9eee7; box-shadow: inset 0 0 0 2px #93a49d; position: relative; cursor: pointer; transition: background-color 180ms var(--taste-ease); }
+    input::after { content: ""; position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; border-radius: 50%; background: #60766f; transition: transform 180ms var(--taste-ease), width 180ms, height 180ms, top 180ms, left 180ms; }
+    input:checked { background: var(--taste-ink); box-shadow: none; }
+    input:checked::after { top: 4px; left: 4px; width: 24px; height: 24px; transform: translateX(20px); background: var(--taste-accent); }
+    input:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 3px; }
+    input:disabled { opacity: .4; cursor: default; }
+    @media (prefers-reduced-motion: reduce) { input, input::after { transition: none; } }
+  </style>
+  <div class="card">
+    <label><div><b>Limit warnings</b><small>At 80% and 100% of a category limit</small></div><input type="checkbox" checked></label>
+    <label><div><b>Bills coming up</b><small>3 days before a repeat charge</small></div><input type="checkbox" checked></label>
+    <label><div><b>Payments to label</b><small>When a new alert has no description</small></div><input type="checkbox" checked></label>
+    <label><div><b>Unusual money in</b><small>When money in is 2× your usual</small></div><input type="checkbox"></label>
+    <label><div><b>Show amounts on lock screen</b><small>Off keeps reminders private</small></div><input type="checkbox" disabled></label>
+  </div>
+</template>
+
+<template id="sheet" data-name="Sheet · destructive confirm over a dimmed screen" data-w="420" data-h="360">
+  <style>
+    :host { display: block; height: 100%; position: relative; overflow: hidden; font-family: var(--taste-sans); color: var(--taste-ink);
+            background: linear-gradient(180deg, #e5f3e8 0, #fefdfc 110px); }
+    .bg { padding: 24px 20px; display: grid; gap: 10px; }
+    .bg div { height: 52px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px var(--taste-line); padding: 0 16px; display: flex; align-items: center; font: 600 14px/1 var(--taste-sans); }
+    .dim { position: absolute; inset: 0; background: rgb(7 20 14 / .45); }
+    .s { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 20px 20px; border-radius: 28px 28px 0 0; background: var(--taste-ground); box-shadow: 0 -10px 40px rgb(7 20 14 / .25); }
+    .grab { width: 36px; height: 4px; margin: 0 auto 14px; border-radius: 2px; background: #c9d3c7; }
+    h4 { margin: 0; font: 700 18px/24px var(--taste-sans); letter-spacing: -0.01em; }
+    p { margin: 6px 0 16px; font: 500 14px/21px var(--taste-sans); color: var(--taste-ink-soft); }
+    button { width: 100%; min-height: 52px; border: 0; border-radius: 999px; font: 700 15px/1 var(--taste-sans); cursor: pointer; }
+    .red { background: #f8e3e1; color: var(--taste-bad); }
+    .red:hover { background: #f3d3d0; }
+    .ghost { margin-top: 6px; background: transparent; color: var(--taste-ink); }
+    .ghost:hover { background: #f1f7ee; }
+    button:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 2px; }
+  </style>
+  <div class="bg"><div>Food</div><div>Show in totals</div><div>Limit ₦30,000 a month</div></div>
+  <div class="dim"></div>
+  <div class="s" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="grab"></div>
+    <h4 id="sh">Delete the Food category?</h4>
+    <p>Its 38 payments move to Other. Your records stay on this phone.</p>
+    <button class="red" type="button">Delete category</button><button class="ghost" type="button">Keep it</button></div>
+</template>
+
+<template id="review" data-name="Review card · focused stack with draft and saved states" data-w="440">
+  <style>
+    :host { display: block; background: linear-gradient(180deg, #e5f3e8, #fefdfc 160px); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .wrap { padding: 22px 20px 26px; }
+    .top { display: flex; align-items: center; gap: 10px; font: 700 13px/18px var(--taste-sans); }
+    .top span { margin-left: auto; color: var(--taste-ink-soft); font-weight: 600; }
+    .prog { height: 6px; margin: 10px 0 18px; border-radius: 999px; background: #d6ead9; overflow: hidden; }
+    .prog i { display: block; width: 40%; height: 100%; background: var(--taste-ink); border-radius: inherit; }
+    .stack { position: relative; padding-top: 16px; }
+    .stack::before, .stack::after { content: ""; position: absolute; left: 16px; right: 16px; top: 8px; height: 40px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 1px var(--taste-line); }
+    .stack::after { left: 30px; right: 30px; top: 0; opacity: .7; }
+    .c { position: relative; z-index: 1; padding: 18px; border-radius: 24px; background: #fff; box-shadow: 0 0 0 1px var(--taste-line), 0 16px 40px rgb(12 35 26 / .1); }
+    .acct { font: 600 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .amt { margin: 4px 0 12px; font: 800 30px/36px var(--taste-sans); letter-spacing: -0.03em; }
+    .k { color: var(--taste-ink-soft); }
+    .f { display: flex; align-items: center; min-height: 48px; padding: 0 16px; border-radius: 999px; box-shadow: 0 0 0 2px var(--taste-ink), 0 0 0 6px rgba(230,255,85,.7); font: 600 14px/1 var(--taste-sans); }
+    .f::after { content: ""; width: 2px; height: 18px; margin-left: 2px; background: var(--taste-ink); }
+    h5 { margin: 14px 0 8px; font: 700 13px/18px var(--taste-sans); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chips button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 0; background: #fff; box-shadow: 0 0 0 1px rgba(12,35,26,.14); font: 600 13px/1 var(--taste-sans); color: var(--taste-ink); cursor: pointer; }
+    .chips button[aria-pressed="true"] { background: var(--taste-accent); box-shadow: inset 0 0 0 1.5px var(--taste-ink); }
+    .chips button:focus-visible, .acts button:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 2px; }
+    .draft { display: flex; align-items: center; gap: 6px; margin-top: 14px; font: 600 12px/16px var(--taste-sans); color: var(--taste-warn); }
+    .draft i { width: 8px; height: 8px; border-radius: 50%; background: #e0a43a; }
+    .acts { display: flex; gap: 8px; margin-top: 14px; }
+    .acts button { flex: 1; min-height: 52px; border: 0; border-radius: 999px; font: 700 15px/1 var(--taste-sans); cursor: pointer; }
+    .later { background: #f1f7ee; color: var(--taste-ink); }
+    .save { background: var(--taste-ink); color: #fefdfc; }
+  </style>
+  <div class="wrap">
+    <div class="top">Review payments<span>2 of 5</span></div>
+    <div class="prog" role="progressbar" aria-label="Review progress" aria-valuenow="2" aria-valuemin="0" aria-valuemax="5"><i></i></div>
+    <div class="stack"><div class="c">
+      <div class="acct">Opay •• 0912 · Sat 20 Dec, 11:40</div>
+      <div class="amt">−₦13,500<span class="k">.00</span></div>
+      <div class="f" aria-label="Description">Hair at Glow studio</div>
+      <h5>Purpose</h5>
+      <div class="chips" role="group" aria-label="Purpose"><button type="button" aria-pressed="true">Spending</button><button type="button" aria-pressed="false">Between mine</button><button type="button" aria-pressed="false">Savings</button><button type="button" aria-pressed="false">Loan</button></div>
+      <h5>Category</h5>
+      <div class="chips" role="group" aria-label="Category"><button type="button" aria-pressed="false">Food</button><button type="button" aria-pressed="false">Transport</button><button type="button" aria-pressed="true">Personal care</button><button type="button" aria-pressed="false">Other</button></div>
+      <div class="draft"><i></i>Draft · not saved until you tap Save</div>
+      <div class="acts"><button class="later" type="button">Later</button><button class="save" type="button">Save</button></div>
+    </div></div>
+  </div>
+</template>
+<script>
+  taste.setup('review', (root) => {
+    root.querySelectorAll('[role="group"]').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)))
+    }))
+  })
+</script>
+
+<template id="application" data-name="Application · offline, stale sync and empty states" data-w="440">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); color: var(--taste-ink); }
+    .wrap { padding: 20px; display: grid; gap: 10px; }
+    .banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 18px; background: linear-gradient(135deg, #fbefd9, #fff 80%); box-shadow: 0 0 0 1px rgba(139,91,20,.2); }
+    .banner i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; display: grid; place-items: center; font: 800 13px/1 var(--taste-sans); font-style: normal; color: var(--taste-warn); box-shadow: 0 0 0 1px rgba(139,91,20,.2); }
+    .banner b { display: block; font: 700 14px/18px var(--taste-sans); color: var(--taste-warn); }
+    .banner p { margin: 2px 0 0; font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .src { background: #fff; border-radius: 18px; box-shadow: 0 0 0 1px var(--taste-line); padding: 4px 14px; }
+    .row { display: flex; align-items: center; gap: 10px; min-height: 60px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; }
+    .row .m { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 800 12px/1 var(--taste-sans); }
+    .row div { flex: 1; min-width: 0; }
+    .row b { display: block; font: 600 14px/18px var(--taste-sans); }
+    .row small { font: 500 12px/16px var(--taste-sans); color: var(--taste-ink-soft); }
+    .pill { font: 800 11px/1 var(--taste-sans); padding: 6px 9px; border-radius: 999px; white-space: nowrap; }
+    .ok { background: #e5f3e8; color: var(--taste-good); }
+    .bad { background: #f8e3e1; color: var(--taste-bad); }
+    .empty { position: relative; overflow: hidden; padding: 22px 18px 18px; border-radius: 22px; background: linear-gradient(180deg, #e5f3e8, #fff 85%); box-shadow: 0 0 0 1px var(--taste-line); text-align: center; }
+    .empty svg { display: block; width: 100%; height: 70px; }
+    .empty h4 { margin: 10px 0 4px; font: 700 17px/22px var(--taste-sans); }
+    .empty p { margin: 0 0 14px; font: 500 13px/19px var(--taste-sans); color: var(--taste-ink-soft); }
+    button { width: 100%; min-height: 52px; border: 0; border-radius: 999px; background: var(--taste-ink); color: #fefdfc; font: 700 15px/1 var(--taste-sans); cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--taste-ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--taste-accent); }
+  </style>
+  <div class="wrap">
+    <div class="banner" role="status"><i>!</i><div><b>You’re offline</b><p>Totals use records on this phone. Gmail refreshes when you reconnect.</p></div></div>
+    <div class="src">
+      <div class="row"><span class="m" style="background:#e5f3e8">G</span><div><b>Gmail · GTBank alerts</b><small>Last checked 2 min ago</small></div><span class="pill ok">✓ Up to date</span></div>
+      <div class="row"><span class="m" style="background:#f8e3e1">O</span><div><b>Gmail · Opay alerts</b><small>Last checked 3 days ago</small></div><span class="pill bad">! Needs sign-in</span></div>
+    </div>
+    <div class="empty">
+      <svg viewBox="0 0 360 70" preserveAspectRatio="none" aria-hidden="true"><circle cx="300" cy="22" r="16" fill="#e6ff55"/><path d="M0 52 C70 22 140 26 200 46 S310 28 360 40 V70 H0Z" fill="#cfe5d5"/><path d="M0 62 C90 44 170 50 240 60 S330 52 360 56 V70 H0Z" fill="#b8d9c0"/><path d="M70 50 l10 -22 l10 22z M84 50 l8 -16 l8 16z" fill="#0c231a"/></svg>
+      <h4>Nothing to review</h4>
+      <p>Every payment this month has a description and a category.</p>
+      <button type="button">See this month’s story</button>
+    </div>
+  </div>
+</template>
+</body>
+</html>

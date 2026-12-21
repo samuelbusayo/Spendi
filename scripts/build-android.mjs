@@ -22,7 +22,8 @@ const line = /export const APP_VARIANT: 'live' \| 'demo' = '(live|demo)';/;
 if (!line.test(original)) throw new Error('src/variant.ts does not have the expected APP_VARIANT line');
 
 const gradle = join(root, 'android', 'app', 'build.gradle');
-if (flags.has('--prebuild') || !existsSync(gradle) || !readFileSync(gradle, 'utf8').includes('spendi-variants')) {
+const fontFamily = join(root, 'android', 'app', 'src', 'main', 'res', 'font', 'xml_manrope.xml');
+if (flags.has('--prebuild') || !existsSync(fontFamily) || !existsSync(gradle) || !readFileSync(gradle, 'utf8').includes('spendi-variants')) {
   run('npx expo prebuild --platform android --no-install');
 }
 

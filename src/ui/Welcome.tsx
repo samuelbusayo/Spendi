@@ -3,14 +3,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors as c } from './theme';
 import { Button } from './kit';
 
-export function Landscape() {
+export function Landscape({scale=1}:{scale?:number}) {
   return <View pointerEvents="none" accessible={false} style={[StyleSheet.absoluteFill, {overflow:'hidden'}]}>
-    <View style={{position:'absolute',right:'6%',bottom:95,width:88,height:88,borderRadius:44,backgroundColor:c.lime}}/>
-    {['#C4E6CB','#95CDA8','#68AC83'].map((backgroundColor,i)=>
-      <View key={i} style={{position:'absolute',bottom:-110-i*30,left:i===1?'15%':'-35%',width:'130%',height:260,borderRadius:400,backgroundColor,transform:[{rotate:i===1?'-12deg':'10deg'}]}}/>)}
-    {[5,11,92].map((left,i)=><View key={left} style={{position:'absolute',left:left+'%' as `${number}%`,bottom:i===1?131:111,alignItems:'center'}}>
-      <View style={{width:i===1?26:18,height:i===1?32:22,borderRadius:20,backgroundColor:'#287553'}}/>
-      <View style={{width:3,height:15,backgroundColor:c.ink}}/>
+    <View style={{position:'absolute',right:'6%',bottom:95*scale,width:88*scale,height:88*scale,borderRadius:44*scale,backgroundColor:c.lime}}/>
+    {[c.hillFar,c.hillMiddle,c.hillNear].map((backgroundColor,i)=>
+      <View key={i} style={{position:'absolute',bottom:(-110-i*30)*scale,left:i===1?'15%':'-35%',width:'130%',height:260*scale,borderRadius:400,backgroundColor,transform:[{rotate:i===1?'-12deg':'10deg'}]}}/>)}
+    {[5,11,92].map((left,i)=><View key={left} style={{position:'absolute',left:left+'%' as `${number}%`,bottom:(i===1?131:111)*scale,alignItems:'center'}}>
+      <View style={{width:(i===1?26:18)*scale,height:(i===1?32:22)*scale,borderRadius:20,backgroundColor:'#287553'}}/>
+      <View style={{width:3,height:15*scale,backgroundColor:c.ink}}/>
     </View>)}
   </View>;
 }

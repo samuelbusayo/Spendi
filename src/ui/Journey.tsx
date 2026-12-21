@@ -1,5 +1,5 @@
 import {createContext,useContext,useState,type ReactNode} from 'react';
-import {useWindowDimensions,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
+import {KeyboardAvoidingView,Platform,useWindowDimensions,Pressable,ScrollView,Text,TextInput,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {type Budget} from '../engine/budget';
 import type {GistTone} from '../insights/types';
@@ -7,11 +7,12 @@ import {lagosDate} from '../domain/validation';
 import {summarizePeriod} from '../engine/analytics';
 import {startOfMonth,daysBetween} from '../engine/dates';
 import {useLedgerData} from './LedgerContext';
-import {colors as c,useStyles} from './theme';
-import {Button} from './kit';
+import {colors as c,useStyles,type as font} from './theme';
+import {Button,Field as Input} from './kit';
+import {Amount,Mist} from './Visuals';
 import {amount} from './Money';
 
-export type Panel='Add to Spendi'|'Accounts'|'Import statement'|'Transaction sources'|'Notifications'|'Categories'|'Financial preferences'|'Recurring charges'|'Edit profile'|'Security & privacy'|'Invite friends'|'Help & feedback'|'Appearance'|'Home-screen widget'|'Spending trends'|'Device settings'|'Permissions';
+export type Panel='Add to Spendi'|'Accounts'|'Import statement'|'Transaction sources'|'Notifications'|'Categories'|'Financial preferences'|'Recurring charges'|'Edit profile'|'Security & privacy'|'Invite friends'|'Help & feedback'|'Appearance'|'Home-screen widget'|'Spending trends'|'Device settings'|'Permissions'|'Install app';
 export const defaults={first:'',last:'',phone:'',referral:'',categories:[] as string[],customOnly:false,transfer:'Own transfer',answers:[] as string[],plans:[] as Budget[],mask:true,appearance:'Light',aiStories:false,aiSort:false,gistTone:'pidgin' as GistTone};
 export type Profile=typeof defaults;
 export type JourneyState={
@@ -21,32 +22,63 @@ export type JourneyState={
 export const Journey=createContext<JourneyState|null>(null);
 export const useJourney=()=>useContext(Journey)!;
 export const cash=(n:number)=>amount(n,'NGN');
-export function Page({title,back,children,onboarding=false}:{onboarding?:boolean;title:string;back?:()=>void;children:ReactNode}){
+type PageProps = {
+ title:string;
+ back?:()=>void;
+ children:ReactNode;
+ onboarding?:boolean;
+ tab?:boolean;
+ actions?:ReactNode;
+};
+
+export function Page({title,back,children,onboarding=false,tab=false,actions}:PageProps){
  const s=useStyles();
- const {height,width}=useWindowDimensions();
+ const {height,width,fontScale}=useWindowDimensions();
  const tight=onboarding&&(height<730||width<360);
- return <SafeAreaView edges={onboarding?['top','bottom']:['top']} style={s.screen}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content,{paddingHorizontal:tight?16:19,...(onboarding?{paddingVertical:tight?10:20,gap:tight?10:16}:{paddingBottom:120}),width:"100%",maxWidth:520,alignSelf:"center"}]}>
- {back&&<Button variant="ghost" label="‹  Back" onPress={back} style={{alignSelf:'flex-start'}}/>}
- <Text accessibilityRole="header" style={[s.title,tight&&{fontSize:25}]}>{title}</Text>{children}</ScrollView></SafeAreaView>
+ const inset=tight?16:19;
+ // On very short screens, let the buttons scroll with the fields instead of squeezing them out.
+ const inline=height/Math.max(1,fontScale)<480;
+ const controls=actions&&<View style={{gap:8,width:'100%',maxWidth:520,alignSelf:'center',
+   paddingHorizontal:inline?0:inset,paddingTop:8,paddingBottom:tab?4:16}}>{actions}</View>;
+ return <SafeAreaView edges={tab?['top']:['top','bottom']} style={s.screen}>
+   <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1}}>
+     <ScrollView keyboardShouldPersistTaps="handled" style={{flex:1}} contentContainerStyle={[s.content,{
+       flexGrow:1,width:'100%',maxWidth:520,alignSelf:'center',paddingHorizontal:inset,
+       paddingTop:tight?10:20,gap:tight?10:16,paddingBottom:actions||tab?8:20,
+     }]}>
+       <Mist/>
+       {back&&<Button variant="ghost" label="‹  Back" onPress={back} style={{alignSelf:'flex-start'}}/>}
+       <Text accessibilityRole="header" style={[s.title,tight&&{fontSize:25}]}>{title}</Text>
+       {children}
+       {inline&&controls}
+     </ScrollView>
+     {!inline&&controls}
+   </KeyboardAvoidingView>
+ </SafeAreaView>;
 }
 export function Field({label,value,onChange,numeric=false,secret=false}:{label:string;value:string;onChange:(v:string)=>void;numeric?:boolean;secret?:boolean}){
- const s=useStyles();
- return <View style={{gap:6}}><Text style={s.label}>{label}</Text><TextInput accessibilityLabel={label} value={value} onChangeText={onChange} secureTextEntry={secret} keyboardType={numeric?'decimal-pad':'default'} style={s.input}/></View>
+ return <Input label={label} value={value} onChangeText={onChange} secure={secret} keyboardType={numeric?'decimal-pad':'default'}/>
 }
 export function Chips({values,value,pick}:{values:readonly string[];value:string;pick:(v:string)=>void}){
  const s=useStyles();
  return <View style={s.chips}>{values.map(v=><Pressable accessibilityRole="button" accessibilityState={{selected:v===value}} key={v} onPress={()=>pick(v)} style={[s.chip,{borderRadius:26,minHeight:48,justifyContent:'center'},v===value&&s.selectedChip]}><Text style={s.chipText}>{v}</Text></Pressable>)}</View>
 }
-export function Bar({part,total}:{part:number;total:number}){
- const s=useStyles();
+export function Bar({part,total,reached=false}:{part:number;total:number;reached?:boolean}){
  const pct=total>0?Math.max(0,Math.min(100,100*part/total)):0;
- return <View style={{height:9,borderRadius:8,backgroundColor:c.mist,overflow:'hidden'}}><View style={{width:(pct+'%') as `${number}%`,height:9,backgroundColor:c.ink,borderRightColor:c.lime,borderRightWidth:pct?4:0}}/></View>
+ return <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:Math.round(pct)}} style={{height:10,borderRadius:8,backgroundColor:c.mist,overflow:'hidden'}}>
+   {pct>0&&<View style={{width:`${pct}%`,height:10,borderRadius:8,backgroundColor:reached?c.good:c.lime,borderWidth:reached?0:1.5,borderColor:c.ink}}/>}
+ </View>
 }
 export function Hero({title,value,detail}:{title:string;value:string;detail:string}){
  const s=useStyles();
- return <View style={[s.card,{backgroundColor:c.ink,borderRadius:26,paddingVertical:25}]}>
- <Text style={[s.label,{color:c.paper}]}>{title}</Text><Text adjustsFontSizeToFit numberOfLines={1} style={[s.title,{color:c.lime,fontWeight:'800'}]}>{value}</Text>
- <Text style={[s.body,{color:c.mist}]}>{detail}</Text></View>
+ return <View style={[s.card,{borderRadius:26,paddingVertical:20}]}>
+   <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+     <View style={{width:10,height:10,borderRadius:5,backgroundColor:c.lime,borderColor:c.ink,borderWidth:1}}/>
+     <Text style={[s.label,font.meta,{flex:1}]}>{title}</Text>
+   </View>
+   <Amount value={value}/>
+   <Text style={s.body}>{detail}</Text>
+ </View>
 }
 export function useStats(){
  const {rows,links=[]}=useLedgerData();

@@ -10,8 +10,8 @@ function BankMark({bank}:{bank:string}){
   <Text style={{fontWeight:'800',color:c.ink}}>{bank.toUpperCase().slice(0,2)}</Text>
  </View>
 }
-export function BankAccounts({entries,owner,change,preview=false}:{
- entries:BankEntry[];owner:string;change:(next:BankEntry[])=>Promise<void>;preview?:boolean;
+export function BankAccounts({entries,owner,change,preview=false,alignAddToBottom=false}:{
+ entries:BankEntry[];owner:string;alignAddToBottom?:boolean;change:(next:BankEntry[])=>Promise<void>;preview?:boolean;
 }){
  const {height,width}=useWindowDimensions();
  const compact=height<720||width<360;
@@ -44,7 +44,7 @@ export function BankAccounts({entries,owner,change,preview=false}:{
    <BankMark bank={e.bank}/><View style={{flex:1}}><Text style={s.label}>{bankLabel(e)}</Text><Text style={s.body}>{owner}</Text></View>
    <Pressable accessibilityRole="button" accessibilityLabel={'Remove '+bankLabel(e)} style={{minHeight:48,minWidth:48,justifyContent:'center',alignItems:'center'}} onPress={()=>void change(entries.filter((_,j)=>j!==i))}><Text style={s.heading}>×</Text></Pressable>
  </View>)}
- <Button variant="secondary" label="＋  Add an account" onPress={()=>move(1)}/>
+ <Button style={alignAddToBottom?{marginTop:'auto'}:undefined} variant="secondary" label="＋  Add an account" onPress={()=>move(1)}/>
  {stage>0&&<Modal transparent animationType="slide" onRequestClose={close}>
  <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(7,20,14,0.55)'}}>
  <SafeAreaView edges={['bottom']} style={{width:'100%',alignSelf:'center',maxWidth:520,height:compact?'95%':'88%',backgroundColor:c.paper,borderTopLeftRadius:30,borderTopRightRadius:30,padding:compact?12:20,gap:compact?8:14}}>
