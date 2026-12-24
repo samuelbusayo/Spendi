@@ -1,13 +1,15 @@
+import {privacyPolicy} from '../src/privacy';
+import {mailRequest,type MailEnv} from './mail';
 import { createHandler, MAX_BODY } from './handler';
 
 /**
  * Cloudflare Workers entry for the Spendi Insights API. Same handler as the
- * Node server (server/index.ts); it keeps no user data and has no storage.
+ * Node server (server/index.ts); mail routes use a separate D1 binding.
  * Setup: see README "AI stories (optional)" and server/wrangler.toml.
  */
 interface RateLimiter { limit(options: { key: string }): Promise<{ success: boolean }> }
 
-export interface Env {
+export interface Env extends MailEnv {
   OPENAI_API_KEY?: string;
   SPENDI_APP_KEY?: string;
   OPENAI_MODEL?: string;
@@ -46,6 +48,14 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    if(request.method==='GET'&&new URL(request.url).pathname==='/privacy'){
+      return new Response(privacyPolicy,{headers:{'content-type':'text/plain; charset=utf-8'}});
+    }
+    if(new URL(request.url).pathname.startsWith('/mail/')){
+      if(Number(request.headers.get('content-length'))>8192)return json(413,{});
+      if(env.LIMITER && !(await env.LIMITER.limit({key:'mail:'+request.headers.get('cf-connecting-ip')})).success)return json(429,{});
+      return mailRequest(request,env);
+    }
     const apiKey = env.OPENAI_API_KEY?.trim();
     if (!apiKey) return json(503, { error: 'not_configured' });
     if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) return json(413, { error: 'too_large' });

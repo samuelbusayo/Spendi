@@ -1,3 +1,4 @@
+import {mailLogin, mailEnabled} from './remote';
 import {AuthError,type GoogleIdentity} from '../../accounts/auth';
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo-modules-core';
@@ -6,12 +7,18 @@ import type { GoogleAuthorization } from './tokens';
 // The app's Android package and signing certificate identify the OAuth client.
 // Google Play services owns consent, the token cache and silent renewal.
 export const googleAuthorization = Platform.OS === 'android'
-  ? requireOptionalNativeModule<GoogleAuthorization & {signIn?:()=>Promise<GoogleIdentity>}>('SpendiGmail')
+  ? requireOptionalNativeModule<GoogleAuthorization & {serverSignIn?:(clientId:string)=>Promise<{code:string}>;signIn?:()=>Promise<GoogleIdentity>}>('SpendiGmail')
   : null;
 
 export async function googleIdentity(): Promise<GoogleIdentity> {
   if (!googleAuthorization?.signIn) throw new AuthError('google', 'Google sign-in requires the Android app.');
   try {
+    if(mailEnabled){
+      const client=process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID;
+      if(!client||!googleAuthorization.serverSignIn)throw new Error('Missing server configuration');
+      const {code}=await googleAuthorization.serverSignIn(client);
+      return await mailLogin(code);
+    }
     return await googleAuthorization.signIn();
   } catch (error) {
     const code = (error as { code?: string })?.code;

@@ -1,7 +1,7 @@
 import {useState,type ReactNode} from 'react';
 import {Text,View} from 'react-native';
 import Svg,{Circle} from 'react-native-svg';
-import {Bar,cash,Field,Page,useJourney,useStats} from './Journey';
+import {Bar,cash,Field,LockStepDone,Page,useJourney,useStats} from './Journey';
 import {Button,Toggle} from './kit';
 import {LogoMark} from './Splash';
 import {colors as c,useStyles} from './theme';
@@ -41,7 +41,7 @@ export function Setup({finish,security,notifications}:{finish:()=>void;security:
      go('security');
    }}/>
  </>:step==='security'
-   ? <Button label="Continue to summary" onPress={()=>go('summary')}/>
+   ? undefined // The app-lock step carries its own one-question-at-a-time buttons.
    : <Button label="Go to my dashboard" onPress={finish}/>;
  return <Page onboarding actions={actions} key={step} title={titles[step]} back={step==='summary'?()=>go('security'):undefined}>
  <Bar part={progress[step]} total={7}/>
@@ -49,10 +49,10 @@ export function Setup({finish,security,notifications}:{finish:()=>void;security:
  <View style={{alignSelf:'center',backgroundColor:c.ink,padding:20,borderRadius:26}}><LogoMark size={48}/></View>
  {manualOnly?<View style={s.card}><Text style={s.heading}>Your ledger is ready</Text>
  <Text style={s.body}>Add payments with + on Home or import a bank statement. Spendi groups them by category so you can compare your spending across weeks and months.</Text></View>
- :<View style={s.card}><Text style={s.heading}>{notifications?'Gmail connected':'Gmail connected · preview'}</Text>
- <Text style={s.body}>Spendi groups bank alerts by category so you can compare your spending across weeks and months.</Text></View>}
+ :<View style={s.card}><Text style={s.heading}>{notifications?'Your ledger is ready':'Gmail connected · preview'}</Text>
+ <Text style={s.body}>Add payments or import statements. You can check Gmail access under Transaction sources.</Text></View>}
  </>}
- {step==='security'&&security}
+ {step==='security'&&<LockStepDone.Provider value={()=>go('summary')}>{security}</LockStepDone.Provider>}
  {step==='summary'&&<>{refreshing?<Text style={s.body}>Finding your transactions…</Text>:error?<Text style={s.error}>{error}</Text>:month.spentKobo?<View style={s.card}>
  <View style={{alignSelf:'center'}}><Svg width={180} height={180} viewBox="0 0 120 120">{month.categories.map((item,i)=>{
  const share=100*item.spentKobo/month.spentKobo;

@@ -28,5 +28,4 @@ Then **Actions → Android release → Run workflow** (or push a commit).
 Open the link or scan the QR code on an Android 7.0+ phone, download `Spendi.apk`, open it and
 allow **Install unknown apps** if asked. Updates install over the previous version.
 
-Google sign-in and Gmail access work only for accounts on the Google Cloud **Test users** list
-until the OAuth app is verified by Google.
+For the split Google login and Composio flow, configure the Worker and Android variables in [COMPOSIO.md](COMPOSIO.md). Test login and Gmail authorization separately. Legacy direct Gmail builds in Google testing mode need authorized test accounts.

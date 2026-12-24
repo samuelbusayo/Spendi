@@ -20,6 +20,8 @@ export type JourneyState={
  suggestion:string|null; suggest:(name:string|null)=>void; unread:number; gmail:string;
 };
 export const Journey=createContext<JourneyState|null>(null);
+/** Set by onboarding around the app-lock step: called when the user finishes or skips it. */
+export const LockStepDone=createContext<(()=>void)|null>(null);
 export const useJourney=()=>useContext(Journey)!;
 export const cash=(n:number)=>amount(n,'NGN');
 type PageProps = {

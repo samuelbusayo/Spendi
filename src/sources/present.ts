@@ -1,3 +1,4 @@
+import {managedMail,disclosure} from '../privacy';
 import type { ConnectableSourceKind, SourceStatus, SourceView } from './types';
 import { accessMessage } from './controller';
 
@@ -15,9 +16,9 @@ export const SOURCE_COPY: Record<ConnectableSourceKind, { name: string; short: s
   gmail: {
     name: 'Gmail alerts',
     short: 'Gmail',
-    reads: 'Google grants read-only access to the mailbox. Spendi checks the mailbox address and searches for alerts from supported banks and wallets, even with a blank subject. The first scan covers 30 days.',
-    never: 'Spendi cannot send, delete or change email. It keeps transaction details on this phone and skips attachments. Google Play services handles authorization.',
-    revoke: 'Disconnect here to revoke access, or remove Spendi from your Google Account › Security › Third-party access.',
+    reads: managedMail?disclosure:'Google grants read-only access to the mailbox. Spendi checks the mailbox address and searches for alerts from supported banks and wallets, even with a blank subject. The first scan covers 30 days.',
+    never: managedMail?'Spendi never sends, edits or deletes mail or downloads attachments.':'Spendi cannot send, delete or change email. It keeps transaction details on this phone and skips attachments. Google Play services handles authorization.',
+    revoke: managedMail?'Disconnect here and remove Composio in your Google Account connections.':'Disconnect here to revoke access, or remove Spendi from your Google Account › Security › Third-party access.',
   },
 };
 
@@ -52,7 +53,7 @@ export function presentSource(view: SourceView): SourcePresentation {
     case 'unavailable':
       return { ...base, detail: view.unsupportedReason ?? accessMessage(view.kind, 'unavailable'), primary: null, secondary: view.sourceId ? ['disconnect'] : [] };
     case 'not_connected':
-      return { ...base, detail: view.kind === 'sms' ? 'Capture bank alerts from your SMS inbox automatically.' : 'Capture transaction emails with read-only Gmail access.', primary: 'connect', secondary: [] };
+      return { ...base, detail: view.kind === 'sms' ? 'Capture bank alerts from your SMS inbox automatically.' : 'Capture transaction emails from selected banks.', primary: 'connect', secondary: [] };
     case 'connecting':
       return { ...base, detail: 'Respond to the permission prompt to continue.', primary: null, secondary: [] };
     case 'syncing':

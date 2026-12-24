@@ -16,6 +16,7 @@ import { defaults,type Profile } from '../ui/Journey';
 import { Splash } from '../ui/Splash';
 import { SourceCard } from '../ui/sources/SourceCard';
 import { statusLabel } from '../sources/present';
+import '../accounts/nativePbkdf2';
 import { DeviceLock,Security } from '../ui/DeviceLock';
 import { Statement } from '../ui/Statement';
 import { lagosDate } from '../domain/validation';
@@ -48,7 +49,7 @@ function EntryGate({local}:{local:LocalSession}){
   useEffect(()=>{if(app.onboarded||accepted!==id)enter(null)},[app.onboarded,accepted,id]);
   if(app.onboarded||accepted===id)return <ActiveLedger local={local} leave={()=>enter(null)}/>;
   // Only the already active guest profile is eligible. Never mark it as Gmail-onboarded.
-  return <Onboarding onGuest={app.account.kind==='guest'?()=>enter(id):undefined} connect={async(details,entries)=>{
+  return <Onboarding onGuest={app.account.kind==='guest'?()=>enter(id):undefined} connect={async(details,entries,skip)=>{
     if(app.account.kind!=='email')throw new Error('Please sign in to your Spendi profile first.');
     try{
       const existing=await app.preferences.get(id,'journey',defaults);
@@ -58,6 +59,7 @@ function EntryGate({local}:{local:LocalSession}){
     }catch{throw new Error('Could not save your profile and bank settings. Try again.')}
     // Demo build: the user still walks through onboarding; their profile then opens with sample history.
     if(APP_VARIANT==='demo')await seedDemoProfile(local,id,randomUUID).catch(()=>{throw new Error('Could not load the demo data. Try again.')});
+    if(skip){enter(id);return}
     const outcome=await app.runSource('gmail','connect').catch(()=>null);
     // Gmail cannot run on this platform (e.g. iOS): continue; the Gmail card shows it as unavailable.
     // Demo build: a failed connection never blocks the walkthrough; the card shows the real status and can retry.

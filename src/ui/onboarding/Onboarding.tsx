@@ -1,3 +1,5 @@
+import {Privacy} from '../Privacy';
+import {managedMail,disclosure,processing} from '../../privacy';
 import {useState} from 'react';
 import {KeyboardAvoidingView,Platform,ScrollView,Pressable,Text,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -13,16 +15,17 @@ export type Details={first:string;last:string;phone:string;referral:string};
 interface Props{
  preview?:boolean;
  onGuest?:()=>void;
- connect:(details:Details,entries:BankEntry[])=>Promise<void>;
+ connect:(details:Details,entries:BankEntry[],skip?:boolean)=>Promise<void>;
 }
 const titles=['What’s your name?','How Spendi uses your data','Add the bank accounts you use','Allow Gmail access?'];
 export function Onboarding({preview=false,connect,onGuest}:Props){
- // Gmail capture runs through Google Play services, so only Android (and the simulated preview) offer it.
- const gmail=preview||Platform.OS==='android';
+
  const [step,go]=useState<'auth'|0|1|2|3>('auth');
  const [first,a]=useState(''),[last,b]=useState(''),[phone,p]=useState(''),[referral,r]=useState('');
  const [entries,store]=useState<BankEntry[]>([]);
  const [identity,setIdentity]=useState<Prefill>({});
+ const remote=managedMail&&!preview;
+ const gmail=preview||(Platform.OS==='android'&&(!remote||identity.google));
  const [busy,wait]=useState(false),[error,fail]=useState(''),[allowed,allow]=useState(false);
  const [code,toggle]=useState(false);
  const name=first.trim()+' '+last.trim();
@@ -38,10 +41,10 @@ export function Onboarding({preview=false,connect,onGuest}:Props){
  }}/>
  </ScrollView></KeyboardAvoidingView></SafeAreaView>
  const back=()=>go(step===3?2:step===2?1:0);
- async function requestAccess(){
-   if(busy||(gmail&&!allowed)||!valid||!entries.length)return;
+ async function requestAccess(skip=false){
+   if(busy||(gmail&&!skip&&!allowed)||!valid||!entries.length)return;
    wait(true);fail('');
-   try{await connect(details,entries)}
+   try{await connect(details,entries,skip||!gmail)}
    catch(e){fail(e instanceof Error?e.message:'Could not access Gmail. Please try again.')}
    finally{wait(false)}
  }
@@ -67,8 +70,9 @@ export function Onboarding({preview=false,connect,onGuest}:Props){
  </View>
  </>}
  {step===1&&<>
+ <Privacy/>
  <View style={s.card}><Text style={s.heading}>Your ledger stays here</Text><Text style={s.body}>Spendi groups purchases and calculates trends on this phone. With your permission, AI uses summaries, known merchant names and recent gists. Chat also sends your messages.</Text></View>
- <View style={s.card}><Text style={s.heading}>You choose the banks</Text><Text style={s.body}>{gmail?'Setup requires Gmail access. Spendi matches alerts to the banks and last four digits you add. Disconnect anytime in Settings.':'Spendi files your entries under the banks and last four digits you add. Reading bank alerts from Gmail needs the Android app. Here, you add payments or import statements.'}</Text></View>
+ <View style={s.card}><Text style={s.heading}>You choose the banks</Text><Text style={s.body}>{gmail?'Gmail is optional. Spendi matches alerts to the banks and last four digits you add. Disconnect anytime in Settings.':'Spendi files your entries under the banks and last four digits you add. Gmail capture requires Google sign-in on Android. Here, you add payments or import statements.'}</Text></View>
  </>}
  {step===2&&<>
  <Text style={s.body}>{gmail?'Add at least one account. Spendi will look for alerts from these banks only.':'Add at least one account. You can add more later in Settings.'}</Text>
@@ -85,16 +89,18 @@ export function Onboarding({preview=false,connect,onGuest}:Props){
  </>}
  {step===3&&gmail&&<>
  <View style={[s.card,{padding:14,gap:4}]}>
- <Text style={s.heading}>{identity.google?identity.email:'Choose your Gmail inbox'}</Text>
+ <Text style={s.heading}>{identity.google&&!remote?identity.email:'Choose your Gmail inbox'}</Text>
  {entries.map(e=><Text key={e.bank+e.ending} style={s.label}>{e.bank} · •••• {e.ending}</Text>)}
  </View>
+ {remote?<><Text style={s.body}>Connecting replaces your current Gmail connection across devices. {disclosure}</Text><Text style={s.body}>{processing}</Text></>:<>
  <Text style={s.body}>Read-only access covers your whole inbox. Spendi checks 30 days of bank alerts and saves matching transactions on this phone.</Text>
- <Text style={s.body}>Spendi can’t send, edit or delete mail. Revoke access at Google anytime.</Text>
+ <Text style={s.body}>Spendi can’t send, edit or delete mail. Revoke access at Google anytime.</Text></>}
+ <Button variant="ghost" disabled={busy} label="Skip Gmail for now" onPress={()=>void requestAccess(true)}/>
  {preview&&<Text style={s.body}>Preview only · No inbox access.</Text>}
  <View style={{marginTop:'auto',gap:8}}>
    <Pressable accessibilityRole="checkbox" accessibilityState={{checked:allowed}} disabled={busy} onPress={()=>allow(!allowed)} style={{flexDirection:'row',alignItems:'center',minHeight:48,gap:12}}>
    <View style={{width:24,height:24,borderRadius:7,borderWidth:1,borderColor:c.ink,backgroundColor:allowed?c.lime:c.paper,alignItems:'center',justifyContent:'center'}}><Text style={[s.label,{marginTop:0}]}>{allowed?'✓':''}</Text></View>
-   <Text style={[s.label,{flex:1,marginTop:0}]}>I agree to read-only access</Text>
+   <Text style={[s.label,{flex:1,marginTop:0}]}>{remote?'I agree to Gmail processing through Composio':'I agree to read-only access'}</Text>
    </Pressable>
    {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}
  </View>

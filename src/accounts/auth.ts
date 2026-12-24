@@ -5,7 +5,7 @@ import { generateRecoveryCode, normalizeRecoveryCode } from './recovery';
 
 export type ProfileKind = 'guest' | 'email';
 
-export type GoogleIdentity = {subject:string;email:string;first?:string;last?:string};
+export type GoogleIdentity = {session?:string;subject:string;email:string;first?:string;last?:string};
 export interface ActiveAccount {
   google?: boolean;
   profileId: string;
@@ -95,6 +95,7 @@ export class AuthService {
       if (existing) id = existing.id;
       else await tx.runAsync("INSERT INTO profiles(id, name, kind, created_at) VALUES (?,?,'email',?)", id, key, this.now().toISOString());
     });
+    if(identity.session)await this.deps.secrets.setItem('spendi.mail.session.'+id,identity.session);
     await this.deps.secrets.setItem('spendi.google.email.'+id,email);
     return {account:await this.activate(id,'email',key),first:identity.first,last:identity.last};
   }

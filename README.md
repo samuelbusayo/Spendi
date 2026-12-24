@@ -80,6 +80,11 @@ Device acceptance: open offline, add an entry, force-stop and reopen; confirm on
 
 ## Google sign-in and Gmail permission on Android
 
+For Google identity and optional bank-alert capture via Composio, follow [the setup guide](docs/COMPOSIO.md). The Worker serves the same privacy policy shown in the app at `/privacy`.
+
+### Legacy direct mode (no mail Worker URL)
+
+
 Register Android OAuth clients for both package names (`com.spendi.app` and `com.spendi.app.demo`) with the signing certificate in the same Google Cloud project. Enable the Gmail API and add test accounts while the project is in testing. The Android flows require Google Play services. Neither needs a Web client ID or client secret.
 
 For local sign-in, the Android module requests account selection with OpenID, email and profile scopes. It fetches [Google UserInfo](https://developer.android.com/identity/authorization) using the token from Play services and requires a verified email and subject. Only profile details go to JavaScript. Google profiles are keyed by subject and stay separate from password accounts with the same address. Gmail read access is requested separately after bank setup. Verify cancellation, a returning user, multiple Google accounts, denied permission and first sync on a signed Android build. The local web preview uses sample data and no Google services.

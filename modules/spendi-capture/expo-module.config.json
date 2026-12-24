@@ -1,6 +1,12 @@
 {
-  "platforms": ["android"],
+  "platforms": [
+    "android"
+  ],
   "android": {
-    "modules": ["com.spendi.capture.SpendiWidgetModule", "com.spendi.capture.SpendiGmailModule"]
+    "modules": [
+      "com.spendi.capture.SpendiWidgetModule",
+      "com.spendi.capture.SpendiGmailModule",
+      "com.spendi.capture.SpendiCryptoModule"
+    ]
   }
 }

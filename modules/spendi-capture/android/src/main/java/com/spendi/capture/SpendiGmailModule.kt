@@ -33,6 +33,10 @@ class SpendiGmailModule : Module() {
 
   // Use only a token issued directly by Play services. Never accept a caller-supplied identity.
   private fun finish(result: AuthorizationResult, promise: Promise, profile: Boolean) {
+    if (profile && !result.serverAuthCode.isNullOrBlank()) {
+      promise.resolve(mapOf("code" to result.serverAuthCode))
+      return
+    }
     val token = result.accessToken
     if (token.isNullOrBlank()) return consentRequired(promise)
     if (!profile) {
@@ -70,7 +74,7 @@ class SpendiGmailModule : Module() {
     }
   }
 
-  private fun requestAccess(email: String?, interactive: Boolean, profile: Boolean, promise: Promise) {
+  private fun requestAccess(email: String?, interactive: Boolean, profile: Boolean, promise: Promise, clientId: String? = null) {
     val activity = appContext.currentActivity
     val context = appContext.reactContext
     if (context == null || (interactive && activity == null) || (!interactive && email == null)) {
@@ -83,6 +87,7 @@ class SpendiGmailModule : Module() {
         Scope("https://www.googleapis.com/auth/userinfo.profile")
       ) else scopes)
       .setOptOutIncludingGrantedScopes(true)
+    if (profile && clientId != null) request.requestOfflineAccess(clientId)
     if (profile) request.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
     if (email != null) request.setAccount(Account(email, "com.google"))
     Identity.getAuthorizationClient(context).authorize(request.build())
@@ -108,6 +113,9 @@ class SpendiGmailModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("SpendiGmail")
+    AsyncFunction("serverSignIn") { clientId: String, promise: Promise ->
+      requestAccess(null, true, true, promise, clientId)
+    }
     AsyncFunction("signIn") { promise: Promise ->
       requestAccess(null, true, true, promise)
     }

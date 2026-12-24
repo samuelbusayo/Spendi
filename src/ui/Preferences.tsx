@@ -35,7 +35,7 @@ export function Categories(){
  <Field label="New category" value={name} onChange={type}/>
  <Button variant="secondary" label="Add category" disabled={!name.trim()||name.length>100||list.some(x=>x.toLowerCase()===name.trim().toLowerCase())} onPress={()=>{set([...list,name.trim()]);type('')}}/>
  <Toggle label="Only my categories" detail="Use your list for new expense categories and review suggestions. Existing entries stay unchanged." value={custom} onChange={toggle}/>
- <Toggle label="Sort older payments with AI" detail="For Gmail debits over 3 days old with no description, Spendi sends only the recipient name and your category list to its AI service. Amounts, dates and account numbers stay on this phone. Matches below 60% stay unclassified." value={aiSort} onChange={setAiSort}/>
+ <Toggle label="Sort older payments with AI" detail="For Gmail debits over 3 days old with no description, Spendi sends only the recipient name and your category list to its AI service. This sorting request excludes amounts, dates and account numbers. Matches below 60% stay unclassified." value={aiSort} onChange={setAiSort}/>
  <Field label="Transfers between my accounts" value={transfer} onChange={rename}/>
  <Text style={s.body}>These transfers are excluded from spending and income.</Text>
  <Button label="Save rules" disabled={!transfer.trim()||custom&&!list.length} onPress={async()=>{if(await save({categories:list,customOnly:custom,transfer:transfer.trim(),aiSort}))close()}}/>

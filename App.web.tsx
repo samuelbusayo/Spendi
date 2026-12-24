@@ -3,7 +3,7 @@
 // - Installable web app (EXPO_PUBLIC_SPENDI_TARGET=pwa, `npm run web:build`): the real app with browser storage. See src/web.
 import './preview.css';
 import SpendiWeb from './src/web/SpendiWeb';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {Onboarding,type Details} from './src/ui/onboarding/Onboarding';
@@ -11,7 +11,7 @@ import {bankLabel} from './src/capture/registeredBanks';
 import { ManualEntry } from './src/ui/ManualEntry';
 import { LedgerContext, type EntryMode } from './src/ui/LedgerContext';
 import { Dashboard } from './src/ui/Dashboard';
-import { defaults, useJourney, cash } from './src/ui/Journey';
+import { defaults, useJourney, cash, LockStepDone } from './src/ui/Journey';
 import { Splash } from './src/ui/Splash';
 import { Button, Toggle } from './src/ui/kit';
 import { colors, styles as s, useStyles } from './src/ui/theme';
@@ -52,11 +52,12 @@ function PreviewStatement({onImport,imported}:{onImport:()=>void;imported:boolea
 function PreviewSecurity(){
  const [enabled,set]=useState(false);
  const styles=useStyles();
+ const done=useContext(LockStepDone);
  return <><View style={styles.card}><Text style={styles.heading}>Biometric unlock</Text>
  <Text style={styles.body}>Simulated controls only. On Android, set a six-digit PIN before enabling biometric unlock.</Text></View>
  <View style={[styles.card,{marginTop:'auto'}]}>
  <Toggle label="Biometric unlock · demo" detail={enabled?'Enabled in preview only':'Use your fingerprint to open Spendi'} value={enabled} onChange={set}/>
- </View></>
+ </View>{done&&<Button label="Continue" onPress={done}/>}</>
 }
 
 function PreviewApp() {

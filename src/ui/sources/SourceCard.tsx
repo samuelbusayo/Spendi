@@ -1,3 +1,5 @@
+import {managedMail,processing} from '../../privacy';
+import {Privacy} from '../Privacy';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useAppSession } from '../../accounts/AppSession';
@@ -15,11 +17,12 @@ export function PermissionSheet({ kind, visible, onAllow, onClose }: { kind: Con
       <Text style={{ color: palette.muted, fontSize: 15, lineHeight: 22 }}>
         {kind === 'sms'
           ? 'Android will ask to let Spendi read SMS. Here is exactly what that means.'
-          : 'Google will ask you to allow read-only Gmail access. Here is exactly what that means.'}
+          : managedMail?'Connecting replaces your current Gmail connection across devices. Return after consent.':'Google will ask you to allow read-only Gmail access. Here is exactly what that means.'}
       </Text>
       <Bullet title="What Spendi reads" body={copy.reads} />
       <Bullet title="What Spendi never does" body={copy.never} />
-      <Bullet title="Where data lives" body="Transactions are saved only on this phone. Nothing is uploaded, and Spendi never moves money." tone="busy" />
+      <Bullet title="Where data lives" body={kind==="gmail"&&managedMail?processing:"Transactions are saved on this phone. Spendi never moves money."} tone="busy" />
+      <Privacy/>
       <Bullet title="Changing your mind" body={copy.revoke} tone="warn" />
       {kind === 'sms' && <Text style={{ color: palette.muted, fontSize: 13, lineHeight: 19 }}>If you decline, Spendi keeps working with manual entries.</Text>}
     </ScrollView>
@@ -40,7 +43,7 @@ function ConfirmSheet({ kind, mode, visible, recordCount, onConfirm, onClose }: 
   return <Sheet visible={visible} onClose={() => { if (!busy) onClose(); }} dismissable={!busy} title={disconnect ? `Disconnect ${name}?` : `Reset ${name} sync?`}>
     <Text style={{ color: palette.muted, fontSize: 15, lineHeight: 22 }}>
       {disconnect
-        ? `Spendi stops reading ${name} immediately${kind === 'gmail' ? ' and revokes its Google access' : ''}. You can reconnect later; it will rescan recent alerts.`
+        ? `Spendi stops reading ${name} immediately${kind === 'gmail' ? ' and requests disconnection. Check your Google Account connections to revoke access' : ''}. You can reconnect later; it will rescan recent alerts.`
         : `Spendi forgets where it stopped and rescans recent ${name} alerts. Transactions already saved are recognised and not duplicated.`}
     </Text>
     {recordCount > 0 && <View style={{ backgroundColor: palette.white, borderRadius: 16, borderWidth: 1, borderColor: palette.line }}>
@@ -126,7 +129,7 @@ export function SourceCard({ kind, view, compact }: { kind: ConnectableSourceKin
           if (confirm === 'disconnect') {
             const result = await session.disconnectSource(kind, remove);
             setMessage(result.revokeFailed
-              ? { tone: 'warn', text: `Spendi stopped reading ${copy.short}, but could not reach Google to revoke access. Remove Spendi from your Google Account to finish.` }
+              ? { tone: 'warn', text: `Spendi stopped reading ${copy.short}, but could not confirm disconnection. Remove the connection in your Google Account and retry.` }
               : { tone: 'good', text: `${copy.short} disconnected${result.removed ? ` and ${result.removed} imported records removed` : ''}.` });
           } else {
             const result = await session.resetSource(kind, remove);

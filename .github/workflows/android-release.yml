@@ -28,6 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      EXPO_PUBLIC_SPENDI_MAIL_URL: ${{ vars.SPENDI_MAIL_URL }}
+      EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
       SPENDI_KEYSTORE: ${{ github.workspace }}/../release.keystore
     steps:
       - uses: actions/checkout@v4

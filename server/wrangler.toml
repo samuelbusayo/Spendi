@@ -29,5 +29,11 @@ namespace_id = "1001"
   limit = 10
   period = 60
 
+# Gmail-through-Composio sessions and inbox links. Schema: server/mail.sql
+[[d1_databases]]
+binding = "MAIL_DB"
+database_name = "spendi-mail"
+database_id = "3219bc10-2641-446a-880b-520e95189b64"
+
 [observability]
 enabled = true

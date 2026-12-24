@@ -1,3 +1,4 @@
+import {managedMail,privacyPolicy} from '../../privacy';
 import { useRef, useState } from 'react';
 import { Image, Platform, useWindowDimensions, ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -50,6 +51,7 @@ function AccountForm({ initialMode = 'register', onDone, onCancel, onGuest, auth
   const [forgot, setForgot] = useState(false);
   const register = mode === 'register';
   // Google sign-in uses Google Play services. Elsewhere the option stays visible but says where it works.
+  const [showPolicy,setPolicy]=useState(false);
   const googleReady = preview || Platform.OS === 'android';
 
   async function submit() {
@@ -110,6 +112,12 @@ function AccountForm({ initialMode = 'register', onDone, onCancel, onGuest, auth
         <Text style={{color:colors.paper,fontSize:19,fontWeight:'800'}}>G</Text>
         <Text style={a.link}>{register?'Sign up with Google':'Sign in with Google'}</Text>
       </Pressable>
+      {managedMail&&!preview&&googleReady&&<>
+        <Pressable accessibilityRole="button" style={{minHeight:48,justifyContent:'center'}} onPress={()=>setPolicy(!showPolicy)}>
+          <Text style={a.small}>Google shares your identity with Spendi for sign-in. Gmail is optional. {showPolicy?'Hide privacy policy':'View privacy policy'}</Text>
+        </Pressable>
+        {showPolicy&&<Text style={a.small} selectable>{privacyPolicy}</Text>}
+      </>}
       {!googleReady&&<Text style={[a.small,{textAlign:'center'}]}>Google sign-in is available in the Android app. Use email here.</Text>}
     {onGuest && <Pressable accessibilityRole="button" disabled={busy} onPress={onGuest}
       accessibilityHint={preview?'Open the sample ledger':'Open the guest ledger on this device without connecting Gmail'}

@@ -165,6 +165,10 @@ export function AppSessionProvider({ deps, fallback, children }: {
       },
       signOut: async () => {
         const guest=await auth.signOut();
+        if(account.google){
+          const {mailLogout}=await import('../capture/gmail/remote');
+          await mailLogout(account.profileId,deps.secrets);
+        }
         setOnboarded(false);
         setAccount(guest);
       },
