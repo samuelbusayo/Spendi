@@ -51,6 +51,11 @@ export class NotificationInbox {
     await this.db.runAsync('UPDATE notifications SET read_at = COALESCE(read_at, ?) WHERE profile_id = ? AND id = ?', this.now(), profileId, id);
   }
 
+  /** The on-screen banner was handled, so its inbox copy is read too. */
+  async markReadByKey(profileId: string, dedupeKey: string): Promise<void> {
+    await this.db.runAsync('UPDATE notifications SET read_at = COALESCE(read_at, ?) WHERE profile_id = ? AND dedupe_key = ?', this.now(), profileId, dedupeKey);
+  }
+
   /** A narration prompt is answered once the user describes the transaction. */
   async resolveTransaction(profileId: string, transactionId: string): Promise<void> {
     await this.db.runAsync("UPDATE notifications SET read_at = COALESCE(read_at, ?) WHERE profile_id = ? AND transaction_id = ? AND kind = 'missing_narration'", this.now(), profileId, transactionId);

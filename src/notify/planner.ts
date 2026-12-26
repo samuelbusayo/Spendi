@@ -10,7 +10,7 @@ import { formatDate, formatMoney } from '../engine/format';
  * lock screen shows while amounts are hidden.
  */
 export interface Notice {
-  kind: 'missing_narration' | 'missing_narration_batch' | 'goal_progress' | 'goal_risk' | 'overcommitted' | 'bill_due';
+  kind: 'missing_narration' | 'missing_narration_batch' | 'goal_progress' | 'goal_risk' | 'overcommitted' | 'bill_due' | 'budget_alert';
   dedupeKey: string;
   title: string;
   body: string;

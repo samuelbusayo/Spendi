@@ -114,6 +114,7 @@ Each component has a matching piece on the Spendi canvas. The last column lists 
 | **Stat tile** | Radius 18, 135° wash, white 28 icon disc, Manrope 800 16 value, 11/14 caption | Progress | New: Insights and account detail |
 | **Activity row** | 56 min height, 40 round icon, 600 15 title, 500 12 meta (category · account •• last 4 · time), 800 amount with kobo muted. Rows grouped by day, with that day's net on the right | List row | `TxRow`, `Details` |
 | **Reminder row** | Lime wash, forest disc with a lime glyph, unread dot in forest with a lime ring | List row | Notifications inbox |
+| **Home Screen card** | Android overlay in both themes: forest `#0C231A`, radius 28, lime sun and hills, lime icon disc, pale title and body, one lime pill and a text Later. Label turns `#FFA9A9` over a limit and `#FFD18B` near one. Sits 104 dp above the bottom so the dock stays reachable. Amounts are hidden unless the user turns them on | None | `SpendiOverlayModule.kt`, rules in `src/notify/overlay.ts` |
 | **Goal bar** | 10 tall mist track, lime fill with a 1.5px forest inset. When reached: green fill, green wash and a ✓ Reached pill | Progress | `PlanScreen` goal cards, `Journey.tsx` `Bar` |
 | **Limit ring** | 44 conic ring, forest on mist, percentage in the centre. Over the limit: red ring and red wash | Progress | New: category limits |
 | **Toggle** | 52×32 track, forest when on with a 24 lime knob. Off: 2px `#93A49D` outline with a 16 grey knob | Toggle | `kit.tsx` `Toggle` |
@@ -122,9 +123,9 @@ Each component has a matching piece on the Spendi canvas. The last column lists 
 | **Status banner** | Amber wash for offline or stale data, with the reason and what still works | Application | `Banner` |
 | **Source row** | Source name, "Last checked …", then a ✓ Up to date or ! Needs sign-in pill | Application | `sources/SourceCard.tsx` |
 | **Empty state** | Mist-to-white card, drawn hills and lime sun, one sentence and one forest pill | Application | Every "No … yet" text block |
-| **Home hero** | Eyebrow "Earned minus spent · Lagos", the net figure, Earned and Spent tiles, then a coverage line ("Covers 1–21 Dec · 3 payments to label") | Signature | `Highlights` in `Screens.tsx` |
+| **Home hero** | All highlights share a forest green card with pale text, lemon headings and active dot, and subtle rings around the eye control. Use dark forest text on solid lemon Earned and mint Spent tiles. Keep the dates, posted count and unlabelled count below the tiles. | Signature | `Highlights` in `Screens.tsx` |
 | **Quick add** | A shopping bag for Money out, a wallet for Money in and paired cards for Between mine. Each opens a draft record | Signature | Home ＋ button, `ManualEntry` |
-| **Money gist** | A short finding on Home leads to a white story card in Light mode and a dark story card in Dark mode with a 28 dp radius, labelled source, Fresh gist, English and Pidgin controls, and Ask Spendi | Signature and Insights | `insights/InsightsScreen.tsx` and `insights/GistChat.tsx` |
+| **Money gist** | A short finding on Home leads to a forest green story card in both themes. Use a 28 dp radius, white headline, pale mint text and source badge, and subtle lime rings behind the 3D icon. Keep Fresh gist, English and Pidgin controls, and Ask Spendi. | Signature and Insights | `insights/InsightsScreen.tsx` and `insights/GistChat.tsx` |
 | **Entry sheet** | Use the active theme, lemon selection, account chips, a bold amount, pill fields and a draft label. Save is forest in Light mode and lemon in Dark mode. Keep Discard visible. | Signature | `ManualEntry.tsx` |
 | **Tab bar** | Floating white pill bar, radius 26; the active tab is a lime pill with a forest icon and label | Signature | `NavigationBar` |
 

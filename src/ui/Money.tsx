@@ -1,4 +1,5 @@
 import {recentAlert,suggestions} from '../engine/gmailRanking';
+import {needsLabel} from '../notify/nudges';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,11 +16,13 @@ import { colors as c, styles as s, Night } from './theme';
 export function amount(value:number|bigint,currency:string){
   return money(value,currency).replace('NGN ','₦').replace(/\.00$/,'');
 }
-const Review = createContext({count:0,open:()=>{}});
+const Review = createContext<{count:number;open:(id?:string)=>void}>({count:0,open:()=>{}});
+/** Review queue: `open()` starts every pending card, `open(id)` that transaction when it still needs a label. */
+export const useReviewQueue=()=>useContext(Review);
 const EditContext=createContext<(r:Row)=>Promise<boolean>>(async()=>false);
 export const useReviewEdit=()=>useContext(EditContext);
-export const eligible=(r:Row)=>r.status==='posted' && !!r.direction && (!r.narration || !r.purpose || (r.purpose==='expense' && !r.category));
-export function ReviewProvider({children,request}:{children:ReactNode;request?:{id:string|null}|null}){
+export const eligible=needsLabel;
+export function ReviewProvider({children,request}:{children:ReactNode;request?:{id:string|null;all?:boolean}|null}){
   const data=useLedgerData();
   const [edits,setEdits]=useState<Record<string,Row>>({});
   const rows=data.rows.map(r=>edits[r.id]??r);
@@ -40,7 +43,7 @@ export function ReviewProvider({children,request}:{children:ReactNode;request?:{
   useEffect(()=>{
     if(!request||handled.current===request||data.refreshing||data.error)return;
     handled.current=request;
-    const target=request.id?pending.filter(r=>r.id===request.id):pending.filter(r=>r.gmailAt);
+    const target=request.id?pending.filter(r=>r.id===request.id):request.all?pending:pending.filter(r=>r.gmailAt);
     if(target.length)open(target);
     else fail('This review is already complete.');
   },[request,data.refreshing,data.error,data.rows]);
@@ -66,7 +69,7 @@ export function ReviewProvider({children,request}:{children:ReactNode;request?:{
   const next=()=>index+1<queue.length?setIndex(index+1):close();
   const row=queue[index];
   return <LedgerContext.Provider value={{...data,rows}}>
-    <Review.Provider value={{count:pending.length,open:()=>open(pending)}}><EditContext.Provider value={applyEdit}>{!!failure&&!row&&<Text style={s.error}>{failure}</Text>}{children}
+    <Review.Provider value={{count:pending.length,open:id=>{const one=id?pending.filter(r=>r.id===id):[];open(one.length?one:pending)}}}><EditContext.Provider value={applyEdit}>{!!failure&&!row&&<Text style={s.error}>{failure}</Text>}{children}
       {!!confirmation&&!row&&<View pointerEvents="none" style={{position:'absolute',bottom:104,alignSelf:'center'}}><Pill tone="good" label={confirmation}/></View>}
     </EditContext.Provider></Review.Provider>
     {row && <Modal visible animationType="slide" onRequestClose={()=>{if(!saving)close()}}>
@@ -144,7 +147,7 @@ function Chip({label,selected,press,disabled=false}:{disabled?:boolean;label:str
 }
 export function ReviewButton(){
   const {count,open}=useContext(Review);
-  return count?<Pressable accessibilityRole="button" onPress={open} style={[s.row,m.hint]}>
+  return count?<Pressable accessibilityRole="button" onPress={()=>open()} style={[s.row,m.hint]}>
     <Text style={[s.label,{flex:1,marginTop:0}]}>Review {count} transaction{count===1?'':'s'}</Text><Text style={s.heading}>→</Text>
   </Pressable>:null;
 }

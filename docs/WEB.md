@@ -35,7 +35,7 @@ If a host cannot send headers (for example GitHub Pages), the service worker add
 | Offline | Yes, after the first visit |
 | App lock | Six-digit PIN. No biometrics |
 | Google sign-in, Gmail alert capture | No. Shown as Android-only |
-| Device notifications, background checks, widget | No |
+| Device notifications, background checks, widget, Home Screen cards | No |
 
 ## iPhone and iPad notes
 

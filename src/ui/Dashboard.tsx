@@ -3,7 +3,9 @@ import type {BankEntry} from '../capture/registeredBanks';
 import {useEffect,useState,type ReactNode} from 'react';
 import {Modal,Text,View,useColorScheme} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {NavigationContainer} from '@react-navigation/native';
+import {NavigationContainer,createNavigationContainerRef} from '@react-navigation/native';
+import {NudgeBanner} from './NudgeBanner';
+import {HomeCards} from './HomeCards';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {NavigationBar,HomeScreen,SettingsList,TransactionsScreen} from './Screens';
 import {Insights,Trends} from './Insights';
@@ -21,9 +23,12 @@ import {useStyles,Night,colors as c, type as font} from './theme';
 import type {InboxItem} from '../notify/inbox';
 
 const Tab=createBottomTabNavigator();
+const tabs=createNavigationContainerRef<{Home:undefined;Transactions:undefined;Plan:undefined;Insights:undefined;Settings:undefined}>();
 interface Props{
  children?: ReactNode;
- reviewRequest?:{id:string|null}|null; noticeVersion?:number;
+ reviewRequest?:{id:string|null;all?:boolean}|null; noticeVersion?:number;
+ /** Where a tapped Home Screen card leads. A new object each time. */
+ destination?:{to:'Plan'|'Transactions'|'Notifications'}|null;
  widget?:boolean; identity:string; initial:Profile; persist?:(profile:Profile)=>Promise<void>; exit:()=>void; setup?:()=>void;
  source:ReactNode; security:ReactNode; gmail:string; device?:ReactNode; permissions?:(close:()=>void)=>ReactNode; statement?:ReactNode;
  reset?:()=>void; createAccount:(entry:BankEntry)=>Promise<void>; askNotifications?:()=>Promise<boolean>;
@@ -79,7 +84,7 @@ function Accounts({create}:{create:Props['createAccount']}){
  <BankAccounts entries={[]} owner={profile.first+' '+profile.last} preview={!session} change={async list=>create(list[0]!)}/>
  </>
 }
-function Inbox({items,reload,ask,review}:{review:(id:string|null)=>void;items:InboxItem[];reload:()=>void;ask:Props['askNotifications']}){
+function Inbox({items,reload,ask,review,plan}:{plan:()=>void;review:(id:string|null)=>void;items:InboxItem[];reload:()=>void;ask:Props['askNotifications']}){
  const s=useStyles();
  const {session,rows}=useLedgerData();
  const [message,set]=useState('');
@@ -98,6 +103,7 @@ function Inbox({items,reload,ask,review}:{review:(id:string|null)=>void;items:In
    </View>
  </View>
  {(x.kind==='missing_narration'||x.kind==='missing_narration_batch')&&<Button label="Review now" onPress={()=>{review(x.transactionId??null);void session?.notifications.inbox.markRead(session.profileId,x.id).then(reload).catch(()=>set('Could not mark reminder read.'))}}/>}
+ {x.kind==='budget_alert'&&<Button label="View plan" onPress={()=>{plan();void session?.notifications.inbox.markRead(session.profileId,x.id).catch(()=>{})}}/>}
  {!x.readAt&&<Button label="Mark read" variant="secondary" onPress={()=>action.run(async()=>{await session.notifications.inbox.markRead(session.profileId,x.id);reload()})}/>}</Wash>)}</>
 }
 export function Dashboard(props:Props){
@@ -112,7 +118,16 @@ export function Dashboard(props:Props){
  const [failure,fail]=useState('');
  const [suggestion,suggest]=useState<string|null>(null);
  const [items,list]=useState<InboxItem[]>([]);
- const [reviewRequest,requestReview]=useState<{id:string|null}|null>(null);
+ const [barHeight,setBarHeight]=useState(0);
+ const [onPlan,setOnPlan]=useState(false);
+ const [reviewRequest,requestReview]=useState<{id:string|null;all?:boolean}|null>(null);
+ const [navReady,setNavReady]=useState(false);
+ useEffect(()=>{
+   const to=props.destination?.to;
+   if(!to||!navReady)return;
+   if(to==='Notifications')open('Notifications');
+   else{open(null);tabs.navigate(to)}
+ },[props.destination,navReady]);
  useEffect(()=>{if(props.reviewRequest){open(null);requestReview(props.reviewRequest)}},[props.reviewRequest]);
  const [revision,reload]=useState(0);
  useEffect(()=>{
@@ -131,13 +146,14 @@ export function Dashboard(props:Props){
  <LedgerContext.Provider value={{...data,categoryOptions,transferName:profile.transfer}}>
  {!panel&&error}
  {props.setup?<Setup finish={props.setup} security={props.security} notifications={props.askNotifications}/>:
- <ReviewProvider request={reviewRequest}><View style={{flex:1,minHeight:0,overflow:'hidden'}}><NavigationContainer>
- <Tab.Navigator tabBar={p=><NavigationBar {...p}/>} screenOptions={{headerShown:false}}>
+ <ReviewProvider request={reviewRequest}><View style={{flex:1,minHeight:0,overflow:'hidden'}}><NavigationContainer ref={tabs} onReady={()=>setNavReady(true)} onStateChange={()=>setOnPlan(tabs.getCurrentRoute()?.name==='Plan')}>
+ <Tab.Navigator tabBar={p=><View onLayout={e=>setBarHeight(e.nativeEvent.layout.height)}><NavigationBar {...p}/></View>} screenOptions={{headerShown:false}}>
  <Tab.Screen name="Home">{()=><HomeScreen name={profile.first||'there'}/>}</Tab.Screen>
  <Tab.Screen name="Transactions" component={TransactionsScreen}/>
  <Tab.Screen name="Plan" component={BudgetScreen}/><Tab.Screen name="Insights" component={Insights}/>
  <Tab.Screen name="Settings">{()=><Settings props={props}/>}</Tab.Screen>
- </Tab.Navigator></NavigationContainer></View></ReviewProvider>}
+ </Tab.Navigator></NavigationContainer>
+ <NudgeBanner version={props.noticeVersion} bottom={barHeight} onPlan={onPlan} paused={!!panel||!barHeight} openPlan={()=>{if(tabs.isReady())tabs.navigate('Plan')}}/></View></ReviewProvider>}
  {panel==='Add to Spendi'?<Sheet visible title={panel} onClose={close}>
  <Button label="Add transaction" onPress={()=>{close();add()}}/>
  <Button variant="secondary" label="Add account" onPress={()=>open('Accounts')}/>
@@ -151,7 +167,8 @@ export function Dashboard(props:Props){
  {panel==='Accounts'&&<Accounts create={props.createAccount}/>}
  {panel==='Transaction sources'&&<>{props.source}<Button label="Import statement" variant="secondary" onPress={()=>open('Import statement')}/></>}
  {panel==='Import statement'&&props.statement}
- {panel==='Notifications'&&<Inbox review={id=>{close();requestReview({id})}} items={items} reload={()=>reload(v=>v+1)} ask={props.askNotifications}/>}
+ {panel==='Notifications'&&<HomeCards/>}
+ {panel==='Notifications'&&<Inbox plan={()=>{close();if(tabs.isReady())tabs.navigate('Plan')}} review={id=>{close();requestReview({id})}} items={items} reload={()=>reload(v=>v+1)} ask={props.askNotifications}/>}
  {panel==='Categories'&&<Categories/>}
  {panel==='Financial preferences'&&<FinancialPreferences/>}
  {panel==='Recurring charges'&&<Recurring/>}

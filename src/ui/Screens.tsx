@@ -1,6 +1,6 @@
 import {HomeExtras} from './Insights';
 import {useJourney,Bar} from './Journey';
-import { Amount, Empty, Mist, ObjectIcon, Wash } from './Visuals';
+import { Amount, Empty, Mist, ObjectIcon } from './Visuals';
 import { Banner, Button } from './kit';
 import {formatDate} from '../engine/format';
 import {useNetworkState} from 'expo-network';
@@ -83,8 +83,11 @@ function PeriodToggle({ period, setPeriod }: { period: Period; setPeriod: (p: Pe
 
 /* ---------------- Home ---------------- */
 
+const HIGHLIGHT_SEGMENTS = [c.lime, c.nightMuted, c.mist, c.hillNear];
+
 /** Auto-advancing card stack of highlights computed from the user's own tracked activity. */
 function Highlights({ period, sum }: { period: Period; sum: ReturnType<typeof usePeriodSummary> }) {
+  const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const [hidden, setHidden] = useState(false);
@@ -93,17 +96,17 @@ function Highlights({ period, sum }: { period: Period; sum: ReturnType<typeof us
   const net = sum.earned - sum.spent;
   const slides: { key: string; eyebrow: string; body: ReactNode }[] = [
     { key:'flow', eyebrow:'Earned minus spent · Lagos', body: <>
-      <Amount value={hidden?'₦ • • • • •':naira(net)} dim={c.muted} style={{color:c.ink}}/>
+      <Amount value={hidden?'₦ • • • • •':naira(net)} dim={c.hillNear} style={{color:c.paper}}/>
       <Text style={st.hlSmall}>{!sum.rows.length?'No posted naira records yet.':net>0n?'You earned more than you spent.':net<0n?'Your spending exceeded your earnings.':'Your spending matched your earnings.'}</Text>
     </> },
     { key: 'top', eyebrow: 'Where it went', body: top ? <>
       <Text style={st.hlBig} numberOfLines={1} adjustsFontSizeToFit>{top.name}</Text>
-      <View style={st.hlBar}>{sum.categories.map(cat => <View key={cat.name} style={{ flex: Math.max(cat.share, 1), backgroundColor: cat.color }} />)}</View>
+      <View style={st.hlBar}>{sum.categories.map((cat,i) => <View key={cat.name} style={{ flex: Math.max(cat.share, 1), backgroundColor: HIGHLIGHT_SEGMENTS[i % HIGHLIGHT_SEGMENTS.length] }} />)}</View>
       <Text style={st.hlSmall}>{top.share}% of spending · {hidden ? '₦ • • •' : naira(top.total)}</Text>
     </> : <><Text style={st.hlBig}>No spending yet</Text><Text style={st.hlSmall}>Categorised expenses will show up here.</Text></> },
     { key: 'net', eyebrow: 'Tracked activity', body: <>
       <Text style={st.hlSmall}>{net === 0n ? 'No difference' : net > 0n ? 'Earnings exceeded spending by' : 'You spent more than you earned by'}</Text>
-      <Amount style={st.hlBig} dim={c.muted} value={hidden ? '₦ • • • • •' : naira(net < 0n ? -net : net)}/>
+      <Amount style={st.hlBig} dim={c.hillNear} value={hidden ? '₦ • • • • •' : naira(net < 0n ? -net : net)}/>
       <Text style={st.hlSmall}>Based on {sum.rows.length} posted · NGN only.</Text>
     </> },
   ];
@@ -128,9 +131,13 @@ function Highlights({ period, sum }: { period: Period; sum: ReturnType<typeof us
   const to = formatDate(sum.today).replace(/ \d{4}$/,'');
   const dates = sum.from===sum.today ? to : from+' – '+to;
   return <View style={st.hlCard}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants">
+      {[43,66,90].map((r,i)=><View key={r} style={{position:'absolute',right:32-r,top:30-r,
+        width:r*2,height:r*2,borderRadius:r,borderWidth:1,borderColor:c.lime,opacity:0.2-i*0.045}}/>)}
+    </View>
     <View onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
       <Pressable accessibilityRole="button" accessibilityLabel={hidden?'Show amounts':'Hide amounts'}
-        onPress={()=>setHidden(!hidden)} style={st.eye}><EyeIcon size={18} color={c.ink}/></Pressable>
+        onPress={()=>setHidden(!hidden)} style={st.eye}><EyeIcon size={20} color={c.mist}/></Pressable>
       {width>0 && <ScrollView ref={scroller} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={e=>setIndex(Math.round(e.nativeEvent.contentOffset.x/width))}>
         {slides.map(slide=><View key={slide.key} accessible style={{width,paddingHorizontal:16,paddingTop:18,gap:5}}>
@@ -142,18 +149,18 @@ function Highlights({ period, sum }: { period: Period; sum: ReturnType<typeof us
     <View style={st.hlDots}>{slides.map((slide,i)=><Pressable key={slide.key} accessibilityRole="button"
       accessibilityState={{selected:i===index}} accessibilityLabel={`Highlight ${i+1} of ${slides.length}`}
       onPress={()=>{setIndex(i);scroller.current?.scrollTo({x:i*width,animated:true})}}
-      style={{minWidth:32,height:24,justifyContent:'center',alignItems:'center'}} hitSlop={6}>
-      <View style={[st.hlDot,i===index&&{width:24,backgroundColor:c.ink}]}/>
+      style={{minWidth:32,height:32,justifyContent:'center',alignItems:'center'}} hitSlop={8}>
+      <View style={[st.hlDot,i===index&&{width:24,backgroundColor:c.lime}]}/>
     </Pressable>)}</View>
-    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,paddingHorizontal:14}}>
-      {([['Earned',sum.earned],['Spent',sum.spent]] as const).map(([label,value],i)=>
-        <Wash key={label} tint={i?c.washLime:c.mist} style={{flexGrow:1,flexBasis:naira(value).length>12?'100%':105,padding:11,gap:3,borderRadius:14}}>
-          <Text style={[font.meta,{color:c.muted}]}>{label}</Text>
-          <Amount value={hidden?'₦ • • •':naira(value)} dim={c.muted} style={[font.row,{fontWeight:'800',fontSize:16,color:i?c.ink:c.good}]}/>
-        </Wash>)}
+    <View style={st.hlTotals}>
+      {([['Earned',naira(sum.earned),c.lime],['Spent',naira(sum.spent),c.mist]] as const).map(([label,value,backgroundColor])=>
+        <View key={label} style={[st.hlTile,{backgroundColor},(value.length>11||fontScale>1.15)&&{flexBasis:'100%'}]}>
+          <Text style={st.hlTileLabel}>{label}</Text>
+          <Amount value={hidden?'₦ • • •':value} dim={c.ink} style={st.hlTileAmount}/>
+        </View>)}
     </View>
-    <Text style={[font.meta,{color:c.muted,paddingHorizontal:16,marginTop:10}]}>
-      {dates} · {sum.rows.length} posted{sum.unresolved>0&&<Text style={{color:c.amber}}> · {sum.unresolved} to label</Text>}
+    <Text style={[font.meta,{color:c.hillNear,paddingHorizontal:16,marginTop:10}]}>
+      {dates} · {sum.rows.length} posted{sum.unresolved>0&&<Text style={{color:c.lime,fontWeight:'700'}}> · {sum.unresolved} to label</Text>}
     </Text>
   </View>;
 }
@@ -623,14 +630,18 @@ const st = StyleSheet.create({
   toggle: {flexDirection:'row',borderRadius:30,backgroundColor:c.card,padding:4,borderColor:c.hairline,borderWidth:1},
   toggleItem: {flex:1,minHeight:44,alignItems:'center',borderRadius:26,justifyContent:'center'},
   toggleText: {...font.row,color:c.ink,fontWeight:'700',fontSize:13,textAlign:'center'},
-  hlCard: {backgroundColor:c.card,borderRadius:radius.hero,paddingBottom:14,overflow:'hidden',...shadow},
-  eye: {position:'absolute',right:4,top:2,zIndex:2,width:48,height:48,justifyContent:'center',alignItems:'center'},
-  hlEyebrow: {...font.eyebrow,color:c.muted},
-  hlSmall: {...font.meta,color:c.muted},
-  hlBig: {...font.headline,color:c.ink},
-  hlBar: {flexDirection:'row',height:7,borderRadius:4,overflow:'hidden'},
-  hlDots: {flexDirection:'row',justifyContent:'center',marginBottom:4},
-  hlDot: {width:7,height:6,borderRadius:4,backgroundColor:c.line},
+  hlCard: {backgroundColor:c.ink,borderRadius:radius.hero,paddingBottom:15,overflow:'hidden',...shadow},
+  eye: {position:'absolute',right:8,top:6,zIndex:2,width:48,height:48,justifyContent:'center',alignItems:'center'},
+  hlEyebrow: {...font.eyebrow,color:c.lime},
+  hlSmall: {...font.meta,color:c.mist,fontSize:12.5,lineHeight:19},
+  hlBig: {...font.headline,color:c.paper,fontWeight:'800',fontSize:27,lineHeight:34,letterSpacing:-0.9},
+  hlBar: {flexDirection:'row',gap:2,height:7,borderRadius:4,overflow:'hidden'},
+  hlDots: {flexDirection:'row',justifyContent:'center',marginBottom:1},
+  hlDot: {width:6,height:6,borderRadius:4,backgroundColor:c.nightMuted},
+  hlTotals: {flexDirection:'row',flexWrap:'wrap',gap:9,paddingHorizontal:15},
+  hlTile: {flexGrow:1,flexBasis:105,padding:12,gap:3,borderRadius:15},
+  hlTileLabel: {...font.meta,color:c.ink,fontWeight:'600'},
+  hlTileAmount: {...font.row,color:c.ink,fontWeight:'800',fontSize:17,lineHeight:23,letterSpacing:-0.4},
   shortcut: {flex:1,alignItems:'center',justifyContent:'center',padding:8,gap:4,borderRadius:16,borderWidth:1,borderColor:c.hairline,backgroundColor:c.card},
   insight: {flexDirection:'row',gap:10,backgroundColor:c.card,borderWidth:1,borderColor:c.hairline,borderRadius:radius.card,padding:14,alignItems:'center'},
   sectionRow: {

@@ -106,7 +106,7 @@ export function BudgetScreen(){
    </Wash>}
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
    {plan.lines.map((l,j)=>{
-     const spent=sum.categories.find(x=>x.category.toLowerCase()===l.name.trim().toLowerCase())?.spentKobo??0;
+     const spent=sum.categories.filter(x=>x.category.trim().toLowerCase()===l.name.trim().toLowerCase()).reduce((t,x)=>t+x.spentKobo,0);
      const value=Math.round(Number(l.value)*100);
      if(l.target)return <View key={j} style={[s.card,{width:'100%'}]}><Text style={s.heading}>{l.name}</Text>
        <Text style={s.body}>Savings target · {cash(value)}</Text></View>;

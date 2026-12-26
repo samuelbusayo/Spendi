@@ -121,10 +121,9 @@ export function InsightsScreen() {
 }
 
 function Arcs() {
-  const {dark} = useInk();
   return <View pointerEvents="none" style={{ position: 'absolute', right: -60, top: -70 }} importantForAccessibility="no-hide-descendants">
     <Svg width={220} height={220} viewBox="0 0 220 220">
-      {[50, 75, 100].map((r, i) => <Circle key={r} cx={110} cy={110} r={r} stroke={dark?c.lime:c.hillNear} strokeOpacity={dark ? 0.22 - i * 0.05 : 0.65 - i * 0.15} strokeWidth={2} fill="none" />)}
+      {[50, 75, 100].map((r, i) => <Circle key={r} cx={110} cy={110} r={r} stroke={c.lime} strokeOpacity={0.22 - i * 0.05} strokeWidth={2} fill="none" />)}
     </Svg>
   </View>;
 }
@@ -132,29 +131,29 @@ function Arcs() {
 function StoryCard({ ask, displayed, tone, busy, useAi, refresh, setTone }: { ask:()=>void; displayed: Displayed; tone: GistTone; busy: boolean; useAi: boolean; refresh: () => void; setTone: (tone: GistTone) => void }) {
   const { story, source, model, brief, stale, note } = displayed;
   const s = useStyles();
-  const { dark, ink, muted } = useInk();
-  return <View style={[s.card,{borderRadius:28,padding:18,overflow:'hidden'}]}>
+  const ink = c.paper, muted = c.hillNear;
+  return <View style={[s.card,{backgroundColor:c.ink,borderColor:c.nightLine,borderRadius:28,padding:18,overflow:'hidden'}]}>
     <Arcs/>
     <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
       <View style={{flex:1,gap:8,alignItems:'flex-start'}}>
-        <Text style={[font.meta,{color:c.ink,backgroundColor:c.washLime,paddingHorizontal:12,paddingVertical:6,borderRadius:20,fontWeight:'800'}]}>
+        <Text style={[font.meta,{color:c.ink,backgroundColor:c.mist,paddingHorizontal:12,paddingVertical:6,borderRadius:20,fontWeight:'800'}]}>
           {source==='ai'?'AI gist':'Offline gist'}
         </Text>
-        <Text style={[font.meta,{color:muted}]}>{MOODS[story.mood][tone]}</Text>
+        <Text style={[font.meta,{color:c.mist}]}>{MOODS[story.mood][tone]}</Text>
       </View>
       <ObjectIcon name="gist" size={80}/>
     </View>
     <Text accessibilityRole="header" style={[font.headline,{color:ink,fontWeight:'800',fontSize:25}]}>{story.headline}</Text>
-    {story.paragraphs.map((paragraph,index)=><Text key={index} style={[font.body,{color:ink}]}>{paragraph}</Text>)}
-    {stale && <Text style={s.warning}>New activity since this gist. Refresh for the latest story; charts below are already up to date.</Text>}
+    {story.paragraphs.map((paragraph,index)=><Text key={index} style={[font.body,{color:c.mist}]}>{paragraph}</Text>)}
+    {stale && <Text style={[s.warning,{color:c.washAmber}]}>New activity since this gist. Refresh for the latest story; charts below are already up to date.</Text>}
     {note && <Text style={{ color:muted,fontSize:12.5 }}>{note}</Text>}
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:6,paddingTop:10,borderTopWidth:1,borderColor:dark?c.nightLine:c.hairline}}>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:6,paddingTop:10,borderTopWidth:1,borderColor:c.nightLine}}>
       <Pressable accessibilityRole="button" accessibilityLabel={useAi?'Get a fresh AI gist':'Refresh gist'}
         accessibilityState={{busy}} disabled={busy} onPress={refresh} style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:48}}>
         {busy?<ActivityIndicator color={ink}/>:<RefreshCw size={17} color={ink}/>}
         <Text style={[font.meta,{color:ink,fontWeight:'800',fontSize:13}]}>{busy?(tone==='pidgin'?'Gist dey cook…':'Writing…'):'Fresh gist'}</Text>
       </Pressable>
-      <View accessibilityRole="radiogroup" style={{flexDirection:'row',flexWrap:'wrap',borderRadius:24,backgroundColor:dark?c.night:c.softPill}}>
+      <View accessibilityRole="radiogroup" style={{flexDirection:'row',flexWrap:'wrap',borderRadius:24,backgroundColor:c.night}}>
         {(['english','pidgin'] as const).map(option=><Pressable key={option} accessibilityRole="radio" accessibilityState={{checked:tone===option}} aria-checked={tone===option} onPress={()=>setTone(option)}
           style={{minHeight:48,paddingHorizontal:11,borderRadius:24,justifyContent:'center',backgroundColor:tone===option?c.lime:'transparent'}}>
           <Text style={[font.meta,{color:tone===option?c.ink:ink,fontSize:13,fontWeight:'700'}]}>{option==='pidgin'?'Pidgin':'English'}</Text>

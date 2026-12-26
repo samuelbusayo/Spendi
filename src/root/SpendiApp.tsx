@@ -21,12 +21,13 @@ import { DeviceLock,Security } from '../ui/DeviceLock';
 import { Statement } from '../ui/Statement';
 import { lagosDate } from '../domain/validation';
 import { onReviewTap,prepareNotifications } from '../notify/deliver';
+import { resumeFromOverlay } from '../notify/overlayRunner';
 import { APP_VARIANT } from '../variant';
 import { resetDemoSamples, seedDemoProfile } from '../demo/seedDemo';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { defaultConfig } from '../insights/client';
 import { aiRanker } from '../insights/classifyClient';
-import { ActivityIndicator, Platform, Pressable, Text } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, Text } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { openLocalSession, type LocalSession } from '../db/open';
@@ -128,8 +129,22 @@ function LedgerApp({ session,leave }: { session: LocalSession;leave:()=>void }) 
     void sortWithAi();
   }, [session,sortWithAi]);
   useEffect(() => { void refresh().catch(() => undefined); }, [refresh, ledgerVersion]);
-  const [reviewRequest,requestReview]=useState<{id:string|null}|null>(null);
+  const [reviewRequest,requestReview]=useState<{id:string|null;all?:boolean}|null>(null);
+  const [destination,goTo]=useState<{to:'Plan'|'Transactions'|'Notifications'}|null>(null);
   const [noticeVersion,bumpNotices]=useState(0);
+  // Home Screen card: take it down when Spendi opens, keep what the user chose, and follow the tap.
+  useEffect(()=>{
+    if(web)return;
+    const resume=()=>void resumeFromOverlay(session,session.profileId).then(({changed,open})=>{
+      if(changed)bumpNotices(v=>v+1);
+      if(!open)return;
+      if(open.target==='review')requestReview({id:open.transactionId??null,all:true});
+      else goTo({to:open.target==='plan'?'Plan':open.target==='activity'?'Transactions':'Notifications'});
+    }).catch(()=>setError('Could not open this reminder.'));
+    if(AppState.currentState==='active')resume();
+    const sub=AppState.addEventListener('change',state=>{if(state==='active')resume()});
+    return ()=>sub.remove();
+  },[session]);
   useEffect(()=>{
     if(!app.onboarded||web)return;
     void scheduleMailReview().catch(()=>setError('Background checks unavailable. Refresh to check for bank alerts.'));
@@ -155,7 +170,7 @@ function LedgerApp({ session,leave }: { session: LocalSession;leave:()=>void }) 
   },[profile,rows,links,refreshing,error,app.onboarded]);
   if(!profile)return <Opening error={failure} start={load}/>;
   return <LedgerContext.Provider value={{session,rows,accounts,links,balances,refresh,refreshing,error,add:(mode="out")=>setAdding(mode)}}>
-    <Dashboard reviewRequest={reviewRequest} noticeVersion={noticeVersion} identity={account.email??(APP_VARIANT==='demo'?'Demo profile':'Guest')} initial={profile} persist={async v=>{await preferences.set(session.profileId,'journey',v);loaded(v)}}
+    <Dashboard reviewRequest={reviewRequest} destination={destination} noticeVersion={noticeVersion} identity={account.email??(APP_VARIANT==='demo'?'Demo profile':'Guest')} initial={profile} persist={async v=>{await preferences.set(session.profileId,'journey',v);loaded(v)}}
       setup={app.onboarded||account.kind==='guest'?undefined:()=>{void app.completeOnboarding()}}
       exit={()=>{void app.auth.signOut().then(()=>app.restartOnboarding()).then(leave).catch(()=>setError('Could not sign out.'))}}
       reset={APP_VARIANT==='demo'?()=>{void resetDemoSamples(session,session.profileId,randomUUID).then(refresh).catch(()=>setError('Could not reset sample data.'))}:undefined}

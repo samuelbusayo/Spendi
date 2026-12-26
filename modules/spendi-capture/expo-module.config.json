@@ -5,6 +5,7 @@
   "android": {
     "modules": [
       "com.spendi.capture.SpendiWidgetModule",
+      "com.spendi.capture.SpendiOverlayModule",
       "com.spendi.capture.SpendiGmailModule",
       "com.spendi.capture.SpendiCryptoModule"
     ]

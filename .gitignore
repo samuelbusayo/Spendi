@@ -13,5 +13,5 @@ coverage/
 
 .build/
 builds/
-android/
+/android/
 modules/*/android/build/

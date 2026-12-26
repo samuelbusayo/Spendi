@@ -70,6 +70,12 @@ export function PermissionsPanel({ onClose }: { onClose: () => void }) {
         <Bullet title="If declined" body="Nothing breaks. Reminders stay inside the app’s review inbox." tone="busy" />
       </View>
       <View style={{ gap: 8 }}>
+        <Text style={{ fontSize: 17, fontWeight: '700', color: palette.ink }}>Display over other apps</Text>
+        <Bullet title="Used for" body="Optional Home Screen cards. Turn them on in Settings → Notifications." />
+        <Bullet title="Never" body="Spendi cannot see or read what is on your screen." />
+        <Bullet title="If declined" body="The same reminders stay inside Spendi." tone="busy" />
+      </View>
+      <View style={{ gap: 8 }}>
         <Text style={{ fontSize: 17, fontWeight: '700', color: palette.ink }}>Never requested</Text>
         <Text style={{ color: palette.muted, fontSize: 14, lineHeight: 20 }}>Bank logins, card details, contacts, location or the ability to move money.</Text>
       </View>
