@@ -4,12 +4,14 @@ import * as Local from 'expo-local-authentication';
 import {getRandomBytes} from 'expo-crypto';
 import {hashPassword,verifyPassword,type StoredCredential} from '../accounts/password';
 import {expoSecretStore as store} from '../accounts/expoSecretStore';
-import {LockStepDone,Page,useAsyncAction} from './Journey';
+import {Chips,LockStepDone,Page,useAsyncAction} from './Journey';
 import {Button,Field,Toggle} from './kit';
 import {Privacy} from './Privacy';
+import {lockDelay,lockDelayLabel,lockDelays,shouldLock} from './lockDelay';
 import {useStyles} from './theme';
 
-type Lock={pin:StoredCredential;bio:boolean};
+/** after: seconds Spendi may sit in the background before it locks; missing means immediately. */
+type Lock={pin:StoredCredential;bio:boolean;after?:number};
 /** Browsers have no fingerprint or face unlock for Spendi; the web build offers the PIN only. */
 const biometrics=Platform.OS!=='web';
 const key='spendi.device.lock';
@@ -56,6 +58,7 @@ export function DeviceLock({children}:{children:ReactNode}){
  const [loaded,ready]=useState(false),[locked,block]=useState(true);
  const [pin,type]=useState('');
  const action=useAsyncAction();
+ const hiddenAt=useRef<number|null>(null);
  async function read(){
   const raw=await store.getItem(key);
   const value=raw?JSON.parse(raw) as Lock:null;
@@ -65,7 +68,15 @@ export function DeviceLock({children}:{children:ReactNode}){
  useEffect(()=>{void action.run(read)},[]);
  useEffect(()=>{
    if(!lock)return;
-   const sub=AppState.addEventListener('change',state=>{if(state==='background'){type('');block(true)}});
+   const sub=AppState.addEventListener('change',state=>{
+     if(state==='background'){
+       hiddenAt.current??=Date.now();
+       if(!lockDelay(lock.after)){type('');block(true)}
+     }else if(state==='active'){
+       const since=hiddenAt.current;hiddenAt.current=null;
+       if(since!==null&&shouldLock(since,Date.now(),lock.after)){type('');block(true)}
+     }
+   });
    return ()=>sub.remove();
  },[lock]);
  async function update(value:Lock|null){
@@ -145,7 +156,7 @@ export function Security(){
    {pin('Confirm PIN',v=>run(async()=>{
      if(v!==first){setFirst('');setEntry('');go('create');throw new Error("PINs didn't match. Create your PIN again.")}
      const changing=!!lock;
-     await update({pin:await hashPassword(v,getRandomBytes),bio:lock?.bio??false});
+     await update({pin:await hashPassword(v,getRandomBytes),bio:lock?.bio??false,after:lockDelay(lock?.after)});
      await store.deleteItem(triesKey);
      if(!changing&&bioReady){setFirst('');to('bio')}else finish(changing?'PIN changed.':'App lock is on.');
    }))}{feedback}
@@ -170,9 +181,19 @@ export function Security(){
    <Button variant="ghost" label="Cancel" disabled={busy} onPress={()=>to('overview')}/>
  </>;
  else body=lock?<>
-   {card('App lock is on',`Spendi asks for your PIN${lock.bio?' or fingerprint':''} whenever it opens or comes back from the background.`)}
+   {card('App lock is on',`Spendi asks for your PIN${lock.bio?' or fingerprint':''} when it opens, and ${lockDelay(lock.after)?`when you come back after ${lockDelayLabel(lock.after)} away`:'every time you come back to it'}.`)}
    {!!message&&<Text accessibilityRole="alert" style={s.body}>{message}</Text>}
    {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+   <View style={s.card}>
+     <Text style={s.heading}>Lock after leaving Spendi</Text>
+     <Text style={s.body}>Coming back sooner skips the PIN. Closing Spendi fully still locks it.</Text>
+     <Chips values={lockDelays.map(d=>d.label)} value={lockDelayLabel(lock.after)} pick={label=>run(async()=>{
+       const after=lockDelays.find(d=>d.label===label)!.seconds;
+       if(after===lockDelay(lock.after))return;
+       await update({...lock,after});
+       show(after?`Spendi now locks ${label} after you leave.`:'Spendi now locks as soon as you leave.');
+     })}/>
+   </View>
    <View style={s.card}>
      {bioReady&&<Toggle label="Unlock with fingerprint or face" detail="Your PIN still works as a backup." value={lock.bio} disabled={busy}
        onChange={on=>run(async()=>{if(on)await authenticate();await update({...lock,bio:on});show(on?'Fingerprint or face unlock is on.':'Fingerprint or face unlock is off.')})}/>}
